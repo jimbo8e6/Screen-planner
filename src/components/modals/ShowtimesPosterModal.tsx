@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { X, Image } from 'lucide-react';
 import { useStore } from '../../store';
-import { generateShowtimesPoster } from '../../utils/exportPoster';
+import { generateShowtimesPoster, posterSectionsForWeek, POSTER_SECTION_LABELS } from '../../utils/exportPoster';
+import type { ScreeningType } from '../../types';
 
 interface Props {
   onClose: () => void;
@@ -19,18 +20,24 @@ export function ShowtimesPosterModal({ onClose }: Props) {
   const setCinemaAddress = useStore(s => s.setCinemaAddress);
   const setCinemaPhone   = useStore(s => s.setCinemaPhone);
   const setCinemaWebsite = useStore(s => s.setCinemaWebsite);
+  const storedPrices = useStore(s => s.posterSectionPrices);
+  const setPosterSectionPrice = useStore(s => s.setPosterSectionPrice);
 
-  const [name,    setName]    = useState(storedName);
-  const [address, setAddress] = useState(storedAddr);
-  const [phone,   setPhone]   = useState(storedPhone);
-  const [website, setWebsite] = useState(storedWeb);
+  const [name,    setName]    = useState(storedName  || 'Playhouse Cinema Louth');
+  const [address, setAddress] = useState(storedAddr  || 'Cannon Street, Louth');
+  const [phone,   setPhone]   = useState(storedPhone || '(01507) 603333');
+  const [website, setWebsite] = useState(storedWeb   || 'parkwaycinemas.co.uk');
+  const [prices,  setPrices]  = useState<Partial<Record<ScreeningType, string>>>(storedPrices ?? {});
   const [loading, setLoading] = useState(false);
+
+  const sections = posterSectionsForWeek(weekStart, shows);
 
   const handleGenerate = async () => {
     setCinemaName(name);
     setCinemaAddress(address);
     setCinemaPhone(phone);
     setCinemaWebsite(website);
+    for (const type of sections) setPosterSectionPrice(type, prices[type] ?? '');
     setLoading(true);
     try {
       await generateShowtimesPoster(weekStart, films, shows, {
@@ -38,6 +45,7 @@ export function ShowtimesPosterModal({ onClose }: Props) {
         cinemaAddress: address,
         cinemaPhone: phone,
         cinemaWebsite: website,
+        sectionPrices: prices,
       });
     } finally {
       setLoading(false);
@@ -47,7 +55,7 @@ export function ShowtimesPosterModal({ onClose }: Props) {
 
   return (
     <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
-      <div className="bg-gray-800 rounded-xl p-5 w-96 shadow-2xl">
+      <div className="bg-gray-800 rounded-xl p-5 w-96 max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto shadow-2xl">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <Image size={16} className="text-purple-400" />
@@ -105,6 +113,28 @@ export function ShowtimesPosterModal({ onClose }: Props) {
               />
             </div>
           </div>
+
+          {sections.length > 0 && (
+            <div>
+              <label className="text-gray-400 text-xs font-medium block mb-1">
+                Section prices <span className="text-gray-600 font-normal">(optional, shown in the banner)</span>
+              </label>
+              <div className="space-y-1.5">
+                {sections.map((type) => (
+                  <div key={type} className="flex items-center gap-2">
+                    <span className="flex-1 text-gray-300 text-xs">{POSTER_SECTION_LABELS[type]}</span>
+                    <input
+                      type="text"
+                      placeholder="£3.00"
+                      value={prices[type] ?? ''}
+                      onChange={e => setPrices(p => ({ ...p, [type]: e.target.value }))}
+                      className="w-24 bg-gray-700 text-white text-sm rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-blue-500 placeholder-gray-600"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <p className="text-gray-600 text-xs mt-3">

@@ -16,6 +16,11 @@ function extractPayload(state: ReturnType<typeof useStore.getState>) {
     priceCards: state.priceCards,
     screenCapacities: state.screenCapacities,
     seatPlans: state.seatPlans,
+    cinemaName: state.cinemaName,
+    cinemaAddress: state.cinemaAddress,
+    cinemaPhone: state.cinemaPhone,
+    cinemaWebsite: state.cinemaWebsite,
+    posterSectionPrices: state.posterSectionPrices,
   };
 }
 

@@ -45,16 +45,19 @@ interface State {
   setSpecialScreening: (id: string, screening: SpecialScreening | undefined) => void;
   setFilmAttributes: (id: string, attrs: ScreeningType[]) => void;
   setFilmCertificate: (id: string, cert: string) => void;
+  setFilmPosterNote: (id: string, note: string) => void;
   refreshFilmFromTMDB: (id: string, data: { runtime: number; poster: string | null; year: number; overview: string }) => void;
 
   cinemaName: string;
   cinemaAddress: string;
   cinemaPhone: string;
   cinemaWebsite: string;
+  posterSectionPrices: Partial<Record<ScreeningType, string>>;
   setCinemaName: (name: string) => void;
   setCinemaAddress: (addr: string) => void;
   setCinemaPhone: (phone: string) => void;
   setCinemaWebsite: (url: string) => void;
+  setPosterSectionPrice: (type: ScreeningType, price: string) => void;
 
   addFixedShow: (show: Omit<Show, 'id'>) => void;
   removeShow: (id: string) => void;
@@ -111,6 +114,7 @@ export const useStore = create<State>()(
       cinemaAddress: '',
       cinemaPhone: '',
       cinemaWebsite: '',
+      posterSectionPrices: {},
 
       setTmdbApiKey: (key) => {
         // Persist API key under a stable key so it survives store version resets
@@ -195,6 +199,13 @@ export const useStore = create<State>()(
           ),
         })),
 
+      setFilmPosterNote: (id, note) =>
+        set((s) => ({
+          films: s.films.map((f) =>
+            f.id === id ? { ...f, posterNote: note } : f
+          ),
+        })),
+
       refreshFilmFromTMDB: (id, data) =>
         set((s) => ({
           films: s.films.map((f) =>
@@ -206,6 +217,8 @@ export const useStore = create<State>()(
       setCinemaAddress: (addr) => set({ cinemaAddress: addr }),
       setCinemaPhone: (phone) => set({ cinemaPhone: phone }),
       setCinemaWebsite: (url) => set({ cinemaWebsite: url }),
+      setPosterSectionPrice: (type, price) =>
+        set((s) => ({ posterSectionPrices: { ...s.posterSectionPrices, [type]: price } })),
 
       addFixedShow: (showData) => {
         const show: Show = { ...showData, id: nanoid() };
@@ -338,6 +351,11 @@ export const useStore = create<State>()(
         priceCards: s.priceCards,
         screenCapacities: s.screenCapacities,
         seatPlans: s.seatPlans,
+        cinemaName: s.cinemaName,
+        cinemaAddress: s.cinemaAddress,
+        cinemaPhone: s.cinemaPhone,
+        cinemaWebsite: s.cinemaWebsite,
+        posterSectionPrices: s.posterSectionPrices,
       }),
     }
   )

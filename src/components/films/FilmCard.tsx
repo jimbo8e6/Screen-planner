@@ -20,6 +20,7 @@ export function FilmCard({ film, collapsed = false }: Props) {
   const setSpecialScreening = useStore((s) => s.setSpecialScreening);
   const setFilmAttributes = useStore((s) => s.setFilmAttributes);
   const setFilmCertificate = useStore((s) => s.setFilmCertificate);
+  const setFilmPosterNote = useStore((s) => s.setFilmPosterNote);
   const refreshFilmFromTMDB = useStore((s) => s.refreshFilmFromTMDB);
   const apiKey = useStore((s) => s.tmdbApiKey);
   const { startDrag } = useDragContext();
@@ -237,16 +238,28 @@ export function FilmCard({ film, collapsed = false }: Props) {
             </div>
           )}
 
-          {/* Certificate */}
-          <div>
-            <p className="text-gray-400 text-xs mb-1 font-medium">Certificate</p>
-            <input
-              type="text"
-              placeholder="e.g. PG, 12A, 15, U, TBC"
-              value={film.certificate ?? ''}
-              onChange={(e) => setFilmCertificate(film.id, e.target.value)}
-              className="w-full bg-gray-700 text-white text-xs rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-500 placeholder-gray-600"
-            />
+          {/* Certificate + poster note */}
+          <div className="flex gap-2">
+            <div className="w-20 flex-shrink-0">
+              <p className="text-gray-400 text-xs mb-1 font-medium">Certificate</p>
+              <input
+                type="text"
+                placeholder="12A"
+                value={film.certificate ?? ''}
+                onChange={(e) => setFilmCertificate(film.id, e.target.value)}
+                className="w-full bg-gray-700 text-white text-xs rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-500 placeholder-gray-600"
+              />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-gray-400 text-xs mb-1 font-medium">Poster note</p>
+              <input
+                type="text"
+                placeholder="e.g. Xmas classic"
+                value={film.posterNote ?? ''}
+                onChange={(e) => setFilmPosterNote(film.id, e.target.value)}
+                className="w-full bg-gray-700 text-white text-xs rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-500 placeholder-gray-600"
+              />
+            </div>
           </div>
 
           {/* Screening term */}

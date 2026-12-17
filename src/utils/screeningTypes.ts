@@ -9,4 +9,5 @@ export const SCREENING_TYPES: Record<
   'toddlervision':{ label: 'Toddlervision',     short: 'TV', color: '#047857' },
   'penguins':     { label: 'Penguins',          short: 'P',  color: '#1D4ED8' },
   'senior':       { label: 'Senior Screen',      short: 'SR', color: '#B45309' },
+  'event-cinema': { label: 'Event Cinema',       short: 'EC', color: '#BE185D' },
 };
