@@ -10,17 +10,7 @@ const SCREEN_FULL: Record<ScreenNumber, string> = {
   3: 'Screen Three',
 };
 
-export function triggerDownloadOrShare(blob: Blob, filename: string, shareTitle: string) {
-  if (
-    typeof navigator.share === 'function' &&
-    typeof navigator.canShare === 'function'
-  ) {
-    const file = new File([blob], filename, { type: 'application/pdf' });
-    if (navigator.canShare({ files: [file] })) {
-      navigator.share({ files: [file], title: shareTitle });
-      return;
-    }
-  }
+export function triggerDownloadOrShare(blob: Blob, filename: string, _shareTitle: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
