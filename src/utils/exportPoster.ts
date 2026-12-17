@@ -56,25 +56,20 @@ const DAY_SHORT = ['FRI', 'SAT', 'SUN', 'MON', 'TUE', 'WED', 'THU'];
 // ── helpers ──────────────────────────────────────────────────────────────────
 
 async function fetchBase64(url: string): Promise<string | null> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      try {
-        const canvas = document.createElement('canvas');
-        canvas.width  = img.naturalWidth;
-        canvas.height = img.naturalHeight;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) { resolve(null); return; }
-        ctx.drawImage(img, 0, 0);
-        resolve(canvas.toDataURL('image/jpeg', 0.85));
-      } catch {
-        resolve(null);
-      }
-    };
-    img.onerror = () => resolve(null);
-    img.src = url;
-  });
+  try {
+    // cache:'reload' bypasses any cached non-CORS response (from <img> tags elsewhere in the app)
+    const res = await fetch(url, { mode: 'cors', credentials: 'omit', cache: 'reload' });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload  = () => resolve(reader.result as string);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
 }
 
 function certRgb(cert: string): [number, number, number] {
