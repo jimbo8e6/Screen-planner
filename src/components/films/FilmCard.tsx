@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Archive, ChevronDown, ChevronUp, X, GripVertical } from 'lucide-react';
+import { Archive, ChevronDown, ChevronUp, X, GripVertical, RefreshCw } from 'lucide-react';
 import { useStore } from '../../store';
-import { IMG_BASE } from '../../utils/tmdb';
+import { IMG_BASE, getFilmDetail } from '../../utils/tmdb';
 import { SCREENING_TYPES } from '../../utils/screeningTypes';
 import { minutesToTimeString, timeStringToMinutes } from '../../utils/time';
 import { useDragContext } from '../../contexts/DragContext';
@@ -20,8 +20,33 @@ export function FilmCard({ film, collapsed = false }: Props) {
   const setSpecialScreening = useStore((s) => s.setSpecialScreening);
   const setFilmAttributes = useStore((s) => s.setFilmAttributes);
   const setFilmCertificate = useStore((s) => s.setFilmCertificate);
+  const refreshFilmFromTMDB = useStore((s) => s.refreshFilmFromTMDB);
+  const apiKey = useStore((s) => s.tmdbApiKey);
   const { startDrag } = useDragContext();
   const [expanded, setExpanded] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshMsg, setRefreshMsg] = useState<string | null>(null);
+
+  const handleRefresh = async () => {
+    if (!film.tmdbId || !apiKey) return;
+    setRefreshing(true);
+    setRefreshMsg(null);
+    try {
+      const detail = await getFilmDetail(film.tmdbId, apiKey);
+      refreshFilmFromTMDB(film.id, {
+        runtime: detail.runtime ?? film.runtime,
+        poster:  detail.poster_path ?? film.poster,
+        year:    parseInt(detail.release_date?.slice(0, 4) ?? '0') || film.year,
+        overview: detail.overview ?? film.overview,
+      });
+      setRefreshMsg('Updated');
+    } catch {
+      setRefreshMsg('Failed');
+    } finally {
+      setRefreshing(false);
+      setTimeout(() => setRefreshMsg(null), 3000);
+    }
+  };
 
   const ss = film.specialScreening;
   const attrs = film.attributes ?? [];
@@ -192,6 +217,25 @@ export function FilmCard({ film, collapsed = false }: Props) {
 
       {expanded && (
         <div className="bg-gray-800 p-2 space-y-3">
+
+          {/* Refresh from TMDB */}
+          {film.tmdbId && apiKey && (
+            <div className="flex items-center gap-2">
+              <button
+                onClick={handleRefresh}
+                disabled={refreshing}
+                className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-blue-400 disabled:opacity-50 transition-colors"
+              >
+                <RefreshCw size={11} className={refreshing ? 'animate-spin' : ''} />
+                Refresh from TMDB
+              </button>
+              {refreshMsg && (
+                <span className={`text-xs ${refreshMsg === 'Updated' ? 'text-green-400' : 'text-red-400'}`}>
+                  {refreshMsg}
+                </span>
+              )}
+            </div>
+          )}
 
           {/* Certificate */}
           <div>

@@ -45,6 +45,7 @@ interface State {
   setSpecialScreening: (id: string, screening: SpecialScreening | undefined) => void;
   setFilmAttributes: (id: string, attrs: ScreeningType[]) => void;
   setFilmCertificate: (id: string, cert: string) => void;
+  refreshFilmFromTMDB: (id: string, data: { runtime: number; poster: string | null; year: number; overview: string }) => void;
 
   cinemaName: string;
   cinemaAddress: string;
@@ -191,6 +192,13 @@ export const useStore = create<State>()(
         set((s) => ({
           films: s.films.map((f) =>
             f.id === id ? { ...f, certificate: cert } : f
+          ),
+        })),
+
+      refreshFilmFromTMDB: (id, data) =>
+        set((s) => ({
+          films: s.films.map((f) =>
+            f.id === id ? { ...f, ...data } : f
           ),
         })),
 
