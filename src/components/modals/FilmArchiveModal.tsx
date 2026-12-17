@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { X, Archive, RotateCcw, Search } from 'lucide-react';
 import { useStore } from '../../store';
-import { IMG_BASE } from '../../utils/tmdb';
+import { posterSrc } from '../../utils/posterImage';
 
 interface Props {
   onClose: () => void;
@@ -125,9 +125,9 @@ export function FilmArchiveModal({ onClose }: Props) {
                     className="flex items-center gap-3 rounded-lg p-3 bg-gray-800/60"
                     style={{ borderLeft: `3px solid ${film.color}` }}
                   >
-                    {film.poster ? (
+                    {posterSrc(film) ? (
                       <img
-                        src={`${IMG_BASE}${film.poster}`}
+                        src={posterSrc(film)!}
                         alt=""
                         className="w-8 h-12 object-cover rounded flex-shrink-0 opacity-60"
                       />

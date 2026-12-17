@@ -1,6 +1,6 @@
 import { RotateCcw, Archive } from 'lucide-react';
 import { useStore } from '../../store';
-import { IMG_BASE } from '../../utils/tmdb';
+import { posterSrc } from '../../utils/posterImage';
 
 export function FilmArchive() {
   const films = useStore((s) => s.films);
@@ -27,9 +27,9 @@ export function FilmArchive() {
           className="flex items-center gap-2 rounded-lg p-2 bg-gray-800/60"
           style={{ borderLeft: `3px solid ${film.color}` }}
         >
-          {film.poster ? (
+          {posterSrc(film) ? (
             <img
-              src={`${IMG_BASE}${film.poster}`}
+              src={posterSrc(film)!}
               alt=""
               className="w-7 h-10 object-cover rounded flex-shrink-0 opacity-60"
             />

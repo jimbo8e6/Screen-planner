@@ -36,6 +36,7 @@ export interface Film {
   isSeniorFilm: boolean;
   isArchived?: boolean;
   certificate?: string; // e.g. 'U', 'PG', '12A', '15', '18', 'TBC'
+  customPoster?: string; // uploaded image (data URL), overrides the TMDB poster
   posterNote?: string; // short tag shown after the certificate on the poster, e.g. 'Xmas classic'
   specialScreening?: SpecialScreening;
   attributes?: ScreeningType[];

@@ -3,6 +3,7 @@ import { X, Monitor, Trash2 } from 'lucide-react';
 import { useStore } from '../../store';
 import { minutesToTimeString, timeStringToMinutes, showDurationMinutes } from '../../utils/time';
 import { SCREENING_TYPES } from '../../utils/screeningTypes';
+import { posterSrc } from '../../utils/posterImage';
 import type { ScreenNumber } from '../../types';
 
 const IMG_BASE_LG = 'https://image.tmdb.org/t/p/w342';
@@ -70,9 +71,9 @@ export function ShowDetailModal({ showId, onClose }: Props) {
 
         {/* Header: poster + title/meta */}
         <div className="flex gap-4 p-4 pb-3" style={{ backgroundColor: film.color + '22' }}>
-          {film.poster ? (
+          {posterSrc(film, IMG_BASE_LG) ? (
             <img
-              src={`${IMG_BASE_LG}${film.poster}`}
+              src={posterSrc(film, IMG_BASE_LG)!}
               alt={film.title}
               className="w-20 h-28 object-cover rounded-lg flex-shrink-0 shadow-lg"
             />

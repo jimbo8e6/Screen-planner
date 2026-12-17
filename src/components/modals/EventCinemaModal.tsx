@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { useStore } from '../../store';
 import { addDays, format } from 'date-fns';
 import { timeStringToMinutes } from '../../utils/time';
+import { PosterUpload } from '../films/PosterUpload';
 import type { ScreenNumber } from '../../types';
 
 interface Props {
@@ -22,6 +23,7 @@ export function EventCinemaModal({ onClose }: Props) {
   const [startTime, setStartTime] = useState('19:00');
   const [runtime, setRuntime] = useState(180);
   const [selectedFilmId, setSelectedFilmId] = useState('');
+  const [customPoster, setCustomPoster] = useState<string | undefined>();
 
   const handleSubmit = () => {
     const date = format(addDays(new Date(weekStart), dayIdx), 'yyyy-MM-dd');
@@ -53,6 +55,7 @@ export function EventCinemaModal({ onClose }: Props) {
             color: '#9333EA',
             terms: { type: 'one-per-day' },
             isSeniorFilm: false,
+            ...(customPoster ? { customPoster } : {}),
           },
         ],
       }));
@@ -151,6 +154,30 @@ export function EventCinemaModal({ onClose }: Props) {
               </div>
             )}
           </div>
+
+          {!selectedFilmId && (
+            <div>
+              <label className="text-xs text-gray-400 block mb-1">Poster image (optional)</label>
+              <div className="flex items-center gap-2">
+                {customPoster && (
+                  <img src={customPoster} alt="" className="w-8 h-12 object-cover rounded flex-shrink-0" />
+                )}
+                <PosterUpload
+                  label={customPoster ? 'Replace image' : 'Upload image'}
+                  onImage={setCustomPoster}
+                />
+                {customPoster && (
+                  <button
+                    type="button"
+                    onClick={() => setCustomPoster(undefined)}
+                    className="text-xs text-gray-500 hover:text-red-400 transition-colors"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="flex gap-2 mt-5">

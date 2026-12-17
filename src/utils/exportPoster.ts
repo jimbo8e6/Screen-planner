@@ -230,8 +230,8 @@ export async function generateShowtimesPoster(
   const imgCache = new Map<string, string | null>();
   await Promise.all([
     loadFonts(),
-    ...imageFilms.filter((f) => f.poster).map(async (f) => {
-      imgCache.set(f.id, await fetchBase64(`${TMDB_IMG}${f.poster}`));
+    ...imageFilms.filter((f) => f.customPoster || f.poster).map(async (f) => {
+      imgCache.set(f.id, f.customPoster ?? await fetchBase64(`${TMDB_IMG}${f.poster}`));
     }),
   ]);
 

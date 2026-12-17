@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Archive, ChevronDown, ChevronUp, X, GripVertical, RefreshCw } from 'lucide-react';
 import { useStore } from '../../store';
-import { IMG_BASE, getFilmDetail } from '../../utils/tmdb';
+import { getFilmDetail } from '../../utils/tmdb';
+import { posterSrc } from '../../utils/posterImage';
+import { PosterUpload } from './PosterUpload';
 import { SCREENING_TYPES } from '../../utils/screeningTypes';
 import { minutesToTimeString, timeStringToMinutes } from '../../utils/time';
 import { useDragContext } from '../../contexts/DragContext';
@@ -21,6 +23,7 @@ export function FilmCard({ film, collapsed = false }: Props) {
   const setFilmAttributes = useStore((s) => s.setFilmAttributes);
   const setFilmCertificate = useStore((s) => s.setFilmCertificate);
   const setFilmPosterNote = useStore((s) => s.setFilmPosterNote);
+  const setFilmCustomPoster = useStore((s) => s.setFilmCustomPoster);
   const refreshFilmFromTMDB = useStore((s) => s.refreshFilmFromTMDB);
   const apiKey = useStore((s) => s.tmdbApiKey);
   const { startDrag } = useDragContext();
@@ -29,7 +32,7 @@ export function FilmCard({ film, collapsed = false }: Props) {
   const [refreshMsg, setRefreshMsg] = useState<string | null>(null);
 
   const handleRefresh = async () => {
-    if (!film.tmdbId || !apiKey) return;
+    if (film.tmdbId <= 0 || !apiKey) return;
     setRefreshing(true);
     setRefreshMsg(null);
     try {
@@ -155,9 +158,9 @@ export function FilmCard({ film, collapsed = false }: Props) {
         >
           <GripVertical size={14} />
         </div>
-        {film.poster ? (
+        {posterSrc(film) ? (
           <img
-            src={`${IMG_BASE}${film.poster}`}
+            src={posterSrc(film)!}
             alt=""
             className="w-8 h-12 object-cover rounded flex-shrink-0"
           />
@@ -220,7 +223,7 @@ export function FilmCard({ film, collapsed = false }: Props) {
         <div className="bg-gray-800 p-2 space-y-3">
 
           {/* Refresh from TMDB */}
-          {!!film.tmdbId && !!apiKey && (
+          {film.tmdbId > 0 && !!apiKey && (
             <div className="flex items-center gap-2">
               <button
                 onClick={handleRefresh}
@@ -237,6 +240,25 @@ export function FilmCard({ film, collapsed = false }: Props) {
               )}
             </div>
           )}
+
+          {/* Poster image */}
+          <div>
+            <p className="text-gray-400 text-xs mb-1 font-medium">Poster image</p>
+            <div className="flex items-center gap-2">
+              <PosterUpload
+                label={film.customPoster ? 'Replace image' : 'Upload image'}
+                onImage={(dataUrl) => setFilmCustomPoster(film.id, dataUrl)}
+              />
+              {film.customPoster && (
+                <button
+                  onClick={() => setFilmCustomPoster(film.id, undefined)}
+                  className="text-xs text-gray-500 hover:text-red-400 transition-colors"
+                >
+                  {film.poster ? 'Use TMDB poster' : 'Remove'}
+                </button>
+              )}
+            </div>
+          </div>
 
           {/* Certificate + poster note */}
           <div className="flex gap-2">
