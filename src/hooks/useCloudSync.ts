@@ -23,6 +23,7 @@ export function useCloudSync() {
   const syncCode = useStore((s) => s.syncCode);
   const setSyncCode = useStore((s) => s.setSyncCode);
   const setSyncStatus = useStore((s) => s.setSyncStatus);
+  const setSyncError = useStore((s) => s.setSyncError);
 
   const payloadRef = useRef('');
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -54,11 +55,15 @@ export function useCloudSync() {
         });
         payloadRef.current = str;
       }
+      setSyncError('');
       setSyncStatus('synced');
-    } catch {
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      console.error('[CloudSync] error:', e);
+      setSyncError(msg);
       setSyncStatus('error');
     }
-  }, [setSyncStatus]);
+  }, [setSyncStatus, setSyncError]);
 
   // On first mount: ensure we have a sync code then load from cloud
   useEffect(() => {
@@ -91,8 +96,12 @@ export function useCloudSync() {
           updated_at: new Date().toISOString(),
         });
         payloadRef.current = str;
+        setSyncError('');
         setSyncStatus('synced');
-      } catch {
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        console.error('[CloudSync] save error:', e);
+        setSyncError(msg);
         setSyncStatus('error');
       }
     };
@@ -116,5 +125,9 @@ export function useCloudSync() {
     await loadFromCloud(newCode);
   }, [setSyncCode, loadFromCloud]);
 
-  return { switchToCode };
+  const retry = useCallback(() => {
+    if (codeRef.current) loadFromCloud(codeRef.current);
+  }, [loadFromCloud]);
+
+  return { switchToCode, retry };
 }

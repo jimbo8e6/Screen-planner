@@ -16,6 +16,7 @@ interface State {
   colorMode: 'per-film' | 'by-category';
   syncCode: string;
   syncStatus: 'idle' | 'syncing' | 'synced' | 'error';
+  syncError: string;
   focusedShowId: string | null;
   ticketTypes: TicketType[];
   priceCards: PriceCard[];
@@ -30,6 +31,7 @@ interface State {
   setColorMode: (m: 'per-film' | 'by-category') => void;
   setSyncCode: (code: string) => void;
   setSyncStatus: (s: 'idle' | 'syncing' | 'synced' | 'error') => void;
+  setSyncError: (msg: string) => void;
   setFocusedShowId: (id: string | null) => void;
   nextWeek: () => void;
   prevWeek: () => void;
@@ -92,6 +94,7 @@ export const useStore = create<State>()(
       colorMode: 'per-film',
       syncCode: (() => { try { return localStorage.getItem('cinema-sync-code') ?? ''; } catch { return ''; } })(),
       syncStatus: 'idle' as const,
+      syncError: '',
       focusedShowId: null,
       ticketTypes: [],
       priceCards: [],
@@ -121,6 +124,7 @@ export const useStore = create<State>()(
         set({ syncCode: code });
       },
       setSyncStatus: (s) => set({ syncStatus: s }),
+      setSyncError: (msg) => set({ syncError: msg }),
       setFocusedShowId: (id) => set({ focusedShowId: id }),
 
       nextWeek: () =>

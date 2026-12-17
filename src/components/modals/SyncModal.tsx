@@ -5,11 +5,13 @@ import { useStore } from '../../store';
 interface Props {
   onClose: () => void;
   switchToCode: (code: string) => Promise<void>;
+  retry?: () => void;
 }
 
-export function SyncModal({ onClose, switchToCode }: Props) {
+export function SyncModal({ onClose, switchToCode, retry }: Props) {
   const syncCode = useStore((s) => s.syncCode);
   const syncStatus = useStore((s) => s.syncStatus);
+  const syncError = useStore((s) => s.syncError);
   const [copied, setCopied] = useState(false);
   const [inputCode, setInputCode] = useState('');
   const [linking, setLinking] = useState(false);
@@ -76,7 +78,18 @@ export function SyncModal({ onClose, switchToCode }: Props) {
             <div className={`flex items-center gap-1.5 mt-1.5 text-xs ${statusInfo.color}`}>
               {syncStatus === 'syncing' && <RefreshCw size={11} className="animate-spin" />}
               {statusInfo.label}
+              {syncStatus === 'error' && retry && (
+                <button
+                  onClick={retry}
+                  className="ml-1 underline hover:no-underline"
+                >
+                  Retry
+                </button>
+              )}
             </div>
+            {syncStatus === 'error' && syncError && (
+              <p className="mt-1 text-xs text-red-400/70 font-mono break-all">{syncError}</p>
+            )}
           </div>
 
           {/* Divider */}

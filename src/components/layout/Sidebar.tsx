@@ -59,9 +59,10 @@ function sortFilms(films: Film[], key: SortKey): Film[] {
 
 interface SidebarProps {
   switchToCode: (code: string) => Promise<void>;
+  retrySyncConnect: () => void;
 }
 
-export function Sidebar({ switchToCode }: SidebarProps) {
+export function Sidebar({ switchToCode, retrySyncConnect }: SidebarProps) {
   const allFilms = useStore((s) => s.films);
   const shows = useStore((s) => s.shows);
   const weekStart = useStore((s) => s.weekStart);
@@ -337,6 +338,7 @@ export function Sidebar({ switchToCode }: SidebarProps) {
         <SyncModal
           onClose={() => setShowSyncModal(false)}
           switchToCode={switchToCode}
+          retry={retrySyncConnect}
         />
       )}
       {showArchiveModal && (
