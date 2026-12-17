@@ -219,7 +219,7 @@ export function FilmCard({ film, collapsed = false }: Props) {
         <div className="bg-gray-800 p-2 space-y-3">
 
           {/* Refresh from TMDB */}
-          {film.tmdbId && apiKey && (
+          {!!film.tmdbId && !!apiKey && (
             <div className="flex items-center gap-2">
               <button
                 onClick={handleRefresh}
