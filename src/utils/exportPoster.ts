@@ -31,24 +31,24 @@ const CERT_RGB: Record<string, [number, number, number]> = {
   'TBC': [110, 110, 110],
 };
 
-// A4 landscape layout (mm)
-const PW = 297;      // page width
-const PH = 210;      // page height
-const LM = 8;        // left margin
-const RM = 8;        // right margin
-const AW = PW - LM - RM;  // available width  = 281
+// A4 portrait layout (mm)
+const PW = 210;      // page width
+const PH = 297;      // page height
+const LM = 7;        // left margin
+const RM = 7;        // right margin
+const AW = PW - LM - RM;  // available width = 196
 
-const FILM_COL  = 58;             // film+poster column width
-const DAY_COL   = (AW - FILM_COL) / 7;  // ≈31.9 mm
+const FILM_COL  = 48;             // film+poster column width
+const DAY_COL   = (AW - FILM_COL) / 7;  // ≈21.1 mm
 
-const HEADER_H  = 11;   // cinema name bar
-const DATE_H    = 7;    // date + contact bar
+const HEADER_H  = 13;   // cinema name bar
+const DATE_H    = 8;    // date + contact bar
 const COL_H     = 7;    // column header row
 
-const IMG_W     = 11;   // poster width in mm
-const IMG_H     = 16.5; // poster height in mm  (≈ 2:3 ratio)
-const ROW_PAD   = 2.5;  // top / bottom padding inside a row
-const TIME_H    = 4.5;  // mm per time line
+const IMG_W     = 9;    // poster width in mm
+const IMG_H     = 13.5; // poster height in mm (≈ 2:3 ratio)
+const ROW_PAD   = 2;    // top / bottom padding inside a row
+const TIME_H    = 4;    // mm per time line
 const MIN_ROW_H = IMG_H + ROW_PAD * 2;
 
 const DAY_SHORT = ['FRI', 'SAT', 'SUN', 'MON', 'TUE', 'WED', 'THU'];
@@ -164,7 +164,7 @@ export async function generateShowtimesPoster(
 
   // --- Build PDF ------------------------------------------------------------
 
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   let y = 0;
 
   // ── Cinema name header ────────────────────────────────────────────────────
@@ -275,7 +275,7 @@ export async function generateShowtimesPoster(
         .sort((a, b) => a.startMinute - b.startMinute);
 
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8);
+      doc.setFontSize(7);
 
       if (daySh.length === 0) {
         doc.setTextColor(180, 180, 180);
