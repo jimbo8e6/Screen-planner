@@ -46,8 +46,12 @@ interface State {
 
   cinemaName: string;
   cinemaAddress: string;
+  cinemaPhone: string;
+  cinemaWebsite: string;
   setCinemaName: (name: string) => void;
   setCinemaAddress: (addr: string) => void;
+  setCinemaPhone: (phone: string) => void;
+  setCinemaWebsite: (url: string) => void;
 
   addFixedShow: (show: Omit<Show, 'id'>) => void;
   removeShow: (id: string) => void;
@@ -101,6 +105,8 @@ export const useStore = create<State>()(
       ticketBreakdown: {},
       cinemaName: '',
       cinemaAddress: '',
+      cinemaPhone: '',
+      cinemaWebsite: '',
 
       setTmdbApiKey: (key) => {
         // Persist API key under a stable key so it survives store version resets
@@ -186,6 +192,8 @@ export const useStore = create<State>()(
 
       setCinemaName: (name) => set({ cinemaName: name }),
       setCinemaAddress: (addr) => set({ cinemaAddress: addr }),
+      setCinemaPhone: (phone) => set({ cinemaPhone: phone }),
+      setCinemaWebsite: (url) => set({ cinemaWebsite: url }),
 
       addFixedShow: (showData) => {
         const show: Show = { ...showData, id: nanoid() };

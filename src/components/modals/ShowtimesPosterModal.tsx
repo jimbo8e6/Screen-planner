@@ -1,0 +1,142 @@
+import { useState } from 'react';
+import { X, Image } from 'lucide-react';
+import { useStore } from '../../store';
+import { generateShowtimesPoster } from '../../utils/exportPoster';
+
+interface Props {
+  onClose: () => void;
+}
+
+export function ShowtimesPosterModal({ onClose }: Props) {
+  const weekStart   = useStore(s => s.weekStart);
+  const films       = useStore(s => s.films);
+  const shows       = useStore(s => s.shows);
+  const storedName  = useStore(s => s.cinemaName);
+  const storedAddr  = useStore(s => s.cinemaAddress);
+  const storedPhone = useStore(s => s.cinemaPhone);
+  const storedWeb   = useStore(s => s.cinemaWebsite);
+  const setCinemaName    = useStore(s => s.setCinemaName);
+  const setCinemaAddress = useStore(s => s.setCinemaAddress);
+  const setCinemaPhone   = useStore(s => s.setCinemaPhone);
+  const setCinemaWebsite = useStore(s => s.setCinemaWebsite);
+
+  const [name,    setName]    = useState(storedName);
+  const [address, setAddress] = useState(storedAddr);
+  const [phone,   setPhone]   = useState(storedPhone);
+  const [website, setWebsite] = useState(storedWeb);
+  const [loading, setLoading] = useState(false);
+
+  const handleGenerate = async () => {
+    setCinemaName(name);
+    setCinemaAddress(address);
+    setCinemaPhone(phone);
+    setCinemaWebsite(website);
+    setLoading(true);
+    try {
+      await generateShowtimesPoster(weekStart, films, shows, {
+        cinemaName: name,
+        cinemaAddress: address,
+        cinemaPhone: phone,
+        cinemaWebsite: website,
+      });
+    } finally {
+      setLoading(false);
+      onClose();
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+      <div className="bg-gray-800 rounded-xl p-5 w-96 shadow-2xl">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <Image size={16} className="text-purple-400" />
+            <h2 className="text-white font-semibold">Showtimes Poster</h2>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-white transition-colors">
+            <X size={18} />
+          </button>
+        </div>
+
+        <p className="text-gray-400 text-xs mb-4">
+          Generates a "What's On" poster with film posters, all showtimes for the current week, and special screening sections at the bottom.
+        </p>
+
+        <div className="space-y-3">
+          <div>
+            <label className="text-gray-400 text-xs font-medium block mb-1">Cinema name</label>
+            <input
+              type="text"
+              placeholder="e.g. Playhouse Cinema Louth"
+              value={name}
+              onChange={e => setName(e.target.value)}
+              className="w-full bg-gray-700 text-white text-sm rounded px-3 py-2 focus:outline-none focus:ring-1 focus:ring-blue-500 placeholder-gray-600"
+            />
+          </div>
+          <div>
+            <label className="text-gray-400 text-xs font-medium block mb-1">Address (single line)</label>
+            <input
+              type="text"
+              placeholder="Cannon Street, Louth"
+              value={address}
+              onChange={e => setAddress(e.target.value)}
+              className="w-full bg-gray-700 text-white text-sm rounded px-3 py-2 focus:outline-none focus:ring-1 focus:ring-blue-500 placeholder-gray-600"
+            />
+          </div>
+          <div className="flex gap-2">
+            <div className="flex-1">
+              <label className="text-gray-400 text-xs font-medium block mb-1">Phone</label>
+              <input
+                type="text"
+                placeholder="(01507) 603333"
+                value={phone}
+                onChange={e => setPhone(e.target.value)}
+                className="w-full bg-gray-700 text-white text-sm rounded px-3 py-2 focus:outline-none focus:ring-1 focus:ring-blue-500 placeholder-gray-600"
+              />
+            </div>
+            <div className="flex-1">
+              <label className="text-gray-400 text-xs font-medium block mb-1">Website</label>
+              <input
+                type="text"
+                placeholder="yourcinema.co.uk"
+                value={website}
+                onChange={e => setWebsite(e.target.value)}
+                className="w-full bg-gray-700 text-white text-sm rounded px-3 py-2 focus:outline-none focus:ring-1 focus:ring-blue-500 placeholder-gray-600"
+              />
+            </div>
+          </div>
+        </div>
+
+        <p className="text-gray-600 text-xs mt-3">
+          Film posters are fetched from TMDB — this may take a few seconds.
+        </p>
+
+        <div className="flex gap-2 mt-4">
+          <button
+            onClick={onClose}
+            className="flex-1 bg-gray-700 hover:bg-gray-600 text-white text-sm rounded py-2 transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleGenerate}
+            disabled={loading}
+            className="flex-1 bg-purple-700 hover:bg-purple-600 disabled:opacity-50 text-white text-sm rounded py-2 transition-colors flex items-center justify-center gap-1.5"
+          >
+            {loading ? (
+              <>
+                <span className="w-3 h-3 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                Fetching posters…
+              </>
+            ) : (
+              <>
+                <Image size={13} />
+                Generate Poster
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

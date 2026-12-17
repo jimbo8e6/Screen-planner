@@ -10,7 +10,7 @@ const SCREEN_FULL: Record<ScreenNumber, string> = {
   3: 'Screen Three',
 };
 
-function triggerDownloadOrShare(blob: Blob, filename: string, shareTitle: string) {
+export function triggerDownloadOrShare(blob: Blob, filename: string, shareTitle: string) {
   if (
     typeof navigator.share === 'function' &&
     typeof navigator.canShare === 'function'

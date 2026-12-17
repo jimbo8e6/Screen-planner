@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { Wand2, Trash2, Calendar, Key, Film as FilmIcon, Clapperboard, FileDown, ArrowUpDown, Cloud, ChevronsDownUp, ChevronsUpDown, ChevronLeft, ChevronRight, Archive } from 'lucide-react';
+import { Wand2, Trash2, Calendar, Key, Film as FilmIcon, Clapperboard, FileDown, ArrowUpDown, Cloud, ChevronsDownUp, ChevronsUpDown, ChevronLeft, ChevronRight, Archive, Image } from 'lucide-react';
 import { useStore } from '../../store';
 import { FilmCard } from '../films/FilmCard';
 import { FilmSearch } from '../films/FilmSearch';
@@ -10,6 +10,7 @@ import { SyncModal } from '../modals/SyncModal';
 import { SessionProperties } from './SessionProperties';
 import { FilmArchiveModal } from '../modals/FilmArchiveModal';
 import { SessionsReportModal } from '../modals/SessionsReportModal';
+import { ShowtimesPosterModal } from '../modals/ShowtimesPosterModal';
 import { exportSchedulePdf } from '../../utils/exportPdf';
 import { supabase } from '../../lib/supabase';
 import type { Film } from '../../types';
@@ -77,6 +78,7 @@ export function Sidebar({ switchToCode }: SidebarProps) {
   const [showSyncModal, setShowSyncModal] = useState(false);
   const [showArchiveModal, setShowArchiveModal] = useState(false);
   const [showSessionsReportModal, setShowSessionsReportModal] = useState(false);
+  const [showPosterModal, setShowPosterModal] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>('added');
   const [showSortMenu, setShowSortMenu] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -183,6 +185,16 @@ export function Sidebar({ switchToCode }: SidebarProps) {
           >
             <FileDown size={12} />
             Sessions PDF
+          </button>
+        </div>
+        <div className="flex gap-1">
+          <button
+            onClick={() => setShowPosterModal(true)}
+            disabled={shows.length === 0}
+            className="flex-1 flex items-center gap-1 justify-center bg-purple-700/80 hover:bg-purple-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs rounded py-1.5 px-2 transition-colors"
+          >
+            <Image size={12} />
+            Showtimes Poster
           </button>
         </div>
       </div>
@@ -332,6 +344,9 @@ export function Sidebar({ switchToCode }: SidebarProps) {
       )}
       {showSessionsReportModal && (
         <SessionsReportModal onClose={() => setShowSessionsReportModal(false)} />
+      )}
+      {showPosterModal && (
+        <ShowtimesPosterModal onClose={() => setShowPosterModal(false)} />
       )}
       </>}
     </aside>
