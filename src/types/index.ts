@@ -42,6 +42,12 @@ export interface Film {
   attributes?: ScreeningType[];
 }
 
+export interface PosterPromoImage {
+  id: string;
+  name: string;
+  dataUrl: string; // JPEG data URL, downsized on upload
+}
+
 export interface Show {
   id: string;
   filmId: string;

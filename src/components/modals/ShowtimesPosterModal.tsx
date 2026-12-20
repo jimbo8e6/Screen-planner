@@ -2,8 +2,11 @@ import { useState } from 'react';
 import { X, Image } from 'lucide-react';
 import { useStore } from '../../store';
 import { generateShowtimesPoster, posterSectionsForWeek, POSTER_SECTION_LABELS } from '../../utils/exportPoster';
-import { POSTER_PROMOS, type PosterPromoId } from '../../utils/posterPromos';
+import { fileToPromoDataUrl } from '../../utils/posterImage';
+import { PosterUpload } from '../films/PosterUpload';
 import type { ScreeningType } from '../../types';
+
+const MAX_PROMOS = 6;
 
 interface Props {
   onClose: () => void;
@@ -23,22 +26,19 @@ export function ShowtimesPosterModal({ onClose }: Props) {
   const setCinemaWebsite = useStore(s => s.setCinemaWebsite);
   const storedPrices = useStore(s => s.posterSectionPrices);
   const setPosterSectionPrice = useStore(s => s.setPosterSectionPrice);
-  const storedPromos = useStore(s => s.posterPromos);
-  const setPosterPromos = useStore(s => s.setPosterPromos);
+  const promoImages = useStore(s => s.posterPromoImages);
+  const addPosterPromoImage = useStore(s => s.addPosterPromoImage);
+  const removePosterPromoImage = useStore(s => s.removePosterPromoImage);
 
   const [name,    setName]    = useState(storedName  || 'Playhouse Cinema Louth');
   const [address, setAddress] = useState(storedAddr  || 'Cannon Street, Louth');
   const [phone,   setPhone]   = useState(storedPhone || '(01507) 603333');
   const [website, setWebsite] = useState(storedWeb   || 'parkwaycinemas.co.uk');
   const [prices,  setPrices]  = useState<Partial<Record<ScreeningType, string>>>(storedPrices ?? {});
-  const [promos,  setPromos]  = useState<PosterPromoId[]>(storedPromos ?? []);
   const [loading, setLoading] = useState(false);
   const [notice,  setNotice]  = useState<string | null>(null);
 
   const sections = posterSectionsForWeek(weekStart, shows);
-
-  const togglePromo = (id: PosterPromoId) =>
-    setPromos(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]));
 
   const handleGenerate = async () => {
     setCinemaName(name);
@@ -46,7 +46,6 @@ export function ShowtimesPosterModal({ onClose }: Props) {
     setCinemaPhone(phone);
     setCinemaWebsite(website);
     for (const type of sections) setPosterSectionPrice(type, prices[type] ?? '');
-    setPosterPromos(promos);
     setLoading(true);
     setNotice(null);
     try {
@@ -56,7 +55,7 @@ export function ShowtimesPosterModal({ onClose }: Props) {
         cinemaPhone: phone,
         cinemaWebsite: website,
         sectionPrices: prices,
-        promos,
+        promoImages,
       });
       if (skippedPromos.length > 0) {
         setNotice(`Poster downloaded. Not enough room for: ${skippedPromos.join(', ')}.`);
@@ -153,21 +152,34 @@ export function ShowtimesPosterModal({ onClose }: Props) {
 
           <div>
             <label className="text-gray-400 text-xs font-medium block mb-1">
-              Promos <span className="text-gray-600 font-normal">(added at the bottom if there's room)</span>
+              Promo images <span className="text-gray-600 font-normal">(placed at the bottom if there's room)</span>
             </label>
-            <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-              {POSTER_PROMOS.map((p) => (
-                <label key={p.id} className="flex items-center gap-1.5 text-gray-300 text-sm cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={promos.includes(p.id)}
-                    onChange={() => togglePromo(p.id)}
-                    className="accent-purple-600"
-                  />
-                  {p.label}
-                </label>
-              ))}
-            </div>
+            {promoImages.length > 0 && (
+              <div className="flex flex-wrap gap-2 mb-2">
+                {promoImages.map((p) => (
+                  <div key={p.id} className="relative">
+                    <img src={p.dataUrl} alt={p.name} title={p.name} className="h-12 max-w-[160px] object-contain rounded border border-gray-600 bg-white" />
+                    <button
+                      onClick={() => removePosterPromoImage(p.id)}
+                      className="absolute -top-1.5 -right-1.5 bg-gray-900 hover:bg-red-600 text-gray-300 hover:text-white rounded-full p-0.5 border border-gray-600 transition-colors"
+                      title={`Remove ${p.name}`}
+                    >
+                      <X size={10} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {promoImages.length < MAX_PROMOS && (
+              <PosterUpload
+                multiple
+                process={fileToPromoDataUrl}
+                onImage={(dataUrl, file) => {
+                  if (useStore.getState().posterPromoImages.length >= MAX_PROMOS) return;
+                  addPosterPromoImage(file.name.replace(/\.[^.]+$/, ''), dataUrl);
+                }}
+              />
+            )}
           </div>
         </div>
 

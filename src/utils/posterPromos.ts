@@ -1,11 +1,3 @@
-export const POSTER_PROMOS = [
-  { id: 'senior',    label: 'Seniors',   file: 'senior-screen.jpg' },
-  { id: 'film-club', label: 'Film Club', file: 'film-club.jpg' },
-  { id: 'party',     label: 'Party',     file: 'kids-parties.jpg' },
-] as const;
-
-export type PosterPromoId = (typeof POSTER_PROMOS)[number]['id'];
-
 export interface PromoBox {
   index: number; // index into the aspects array passed to layoutPromos
   x: number;

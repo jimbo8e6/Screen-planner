@@ -3,21 +3,23 @@ import { Upload } from 'lucide-react';
 import { fileToPosterDataUrl } from '../../utils/posterImage';
 
 interface Props {
-  onImage: (dataUrl: string) => void;
+  onImage: (dataUrl: string, file: File) => void;
   label?: string;
+  multiple?: boolean;
+  process?: (file: File) => Promise<string>;
 }
 
-export function PosterUpload({ onImage, label = 'Upload image' }: Props) {
+export function PosterUpload({ onImage, label = 'Upload image', multiple = false, process = fileToPosterDataUrl }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleFile = async (file: File | undefined) => {
-    if (!file) return;
+  const handleFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
     setBusy(true);
     setError(null);
     try {
-      onImage(await fileToPosterDataUrl(file));
+      for (const file of Array.from(files)) onImage(await process(file), file);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Upload failed');
     } finally {
@@ -41,8 +43,9 @@ export function PosterUpload({ onImage, label = 'Upload image' }: Props) {
         ref={inputRef}
         type="file"
         accept="image/*"
+        multiple={multiple}
         className="hidden"
-        onChange={(e) => handleFile(e.target.files?.[0])}
+        onChange={(e) => handleFiles(e.target.files)}
       />
       {error && <p className="text-red-400 text-xs mt-1">{error}</p>}
     </div>
