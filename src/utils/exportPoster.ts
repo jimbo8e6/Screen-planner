@@ -3,6 +3,7 @@ import { format, addDays, parseISO } from 'date-fns';
 import type { Film, Show, ScreeningType } from '../types';
 import { minutesToTimeString } from './time';
 import { triggerDownloadOrShare } from './exportPdf';
+import { POSTER_PROMOS, layoutPromos, type PosterPromoId } from './posterPromos';
 
 const TMDB_IMG = 'https://image.tmdb.org/t/p/w185';
 
@@ -62,6 +63,10 @@ const MIN_ROW_H    = 16;
 const TIME_LINE_H  = 4.8;
 const TITLE_LINE_H = 4.6;
 const META_H       = 5.3;
+
+const PROMO_GAP   = 3;
+const PROMO_MIN_H = 20;
+const PROMO_MAX_H = 70;
 
 const BANNER_H    = 6;
 const ITEM_ROW_H  = 24;
@@ -151,6 +156,17 @@ async function fetchBase64(url: string): Promise<string | null> {
   }
 }
 
+const promoCache = new Map<PosterPromoId, string>();
+
+async function loadPromos(ids: PosterPromoId[]) {
+  await Promise.all(ids.map(async (id) => {
+    if (promoCache.has(id)) return;
+    const promo = POSTER_PROMOS.find((p) => p.id === id)!;
+    const data = await fetchBase64(`${import.meta.env.BASE_URL}promos/${promo.file}`);
+    if (data) promoCache.set(id, data);
+  }));
+}
+
 function drawImage(doc: jsPDF, data: string | null | undefined, x: number, y: number, w: number, h: number) {
   if (data) {
     try {
@@ -192,8 +208,10 @@ export async function generateShowtimesPoster(
     cinemaPhone?: string;
     cinemaWebsite?: string;
     sectionPrices?: Partial<Record<ScreeningType, string>>;
+    promos?: PosterPromoId[];
   }
-): Promise<void> {
+): Promise<{ skippedPromos: string[] }> {
+  const wantedPromos = POSTER_PROMOS.filter((p) => options.promos?.includes(p.id));
   const { weekDate, dayDates } = weekDays(weekStart);
   const weekShows = shows.filter((s) => dayDates.includes(s.date));
   const regularShows = weekShows.filter((s) => !s.screeningType);
@@ -230,6 +248,7 @@ export async function generateShowtimesPoster(
   const imgCache = new Map<string, string | null>();
   await Promise.all([
     loadFonts(),
+    loadPromos(wantedPromos.map((p) => p.id)),
     ...imageFilms.filter((f) => f.customPoster || f.poster).map(async (f) => {
       imgCache.set(f.id, f.customPoster ?? await fetchBase64(`${TMDB_IMG}${f.poster}`));
     }),
@@ -476,8 +495,34 @@ export async function generateShowtimesPoster(
     y += h;
   }
 
+  // ── Promo images in whatever space is left on the last page ──────────────
+  const promos = wantedPromos
+    .map((p) => ({ promo: p, data: promoCache.get(p.id) }))
+    .filter((p): p is { promo: (typeof wantedPromos)[number]; data: string } => !!p.data);
+  const promoTop = y + PROMO_GAP;
+  const boxes = layoutPromos(
+    promos.map(({ data }) => {
+      const { width, height } = doc.getImageProperties(data);
+      return width / height;
+    }),
+    { x: M, y: promoTop, width: AW, height: BOTTOM - promoTop, gap: PROMO_GAP, minH: PROMO_MIN_H, maxH: PROMO_MAX_H }
+  );
+  for (const box of boxes) {
+    doc.saveGraphicsState();
+    doc.roundedRect(box.x, box.y, box.w, box.h, 2, 2, null);
+    doc.clip();
+    doc.discardPath();
+    doc.addImage(promos[box.index].data, 'JPEG', box.x, box.y, box.w, box.h);
+    doc.restoreGraphicsState();
+    doc.setDrawColor(...ROSE);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(box.x, box.y, box.w, box.h, 2, 2, 'S');
+  }
+  const placed = new Set(boxes.map((b) => promos[b.index].promo.id));
+
   // ── Output ────────────────────────────────────────────────────────────────
   const name = `showtimes-${weekStart}.pdf`;
   const title = `Showtimes ${format(weekDate, 'd MMM')}–${format(endDate, 'd MMM yyyy')}`;
   triggerDownloadOrShare(doc.output('blob'), name, title);
+  return { skippedPromos: wantedPromos.filter((p) => !placed.has(p.id)).map((p) => p.label) };
 }

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { X, Image } from 'lucide-react';
 import { useStore } from '../../store';
 import { generateShowtimesPoster, posterSectionsForWeek, POSTER_SECTION_LABELS } from '../../utils/exportPoster';
+import { POSTER_PROMOS, type PosterPromoId } from '../../utils/posterPromos';
 import type { ScreeningType } from '../../types';
 
 interface Props {
@@ -22,15 +23,22 @@ export function ShowtimesPosterModal({ onClose }: Props) {
   const setCinemaWebsite = useStore(s => s.setCinemaWebsite);
   const storedPrices = useStore(s => s.posterSectionPrices);
   const setPosterSectionPrice = useStore(s => s.setPosterSectionPrice);
+  const storedPromos = useStore(s => s.posterPromos);
+  const setPosterPromos = useStore(s => s.setPosterPromos);
 
   const [name,    setName]    = useState(storedName  || 'Playhouse Cinema Louth');
   const [address, setAddress] = useState(storedAddr  || 'Cannon Street, Louth');
   const [phone,   setPhone]   = useState(storedPhone || '(01507) 603333');
   const [website, setWebsite] = useState(storedWeb   || 'parkwaycinemas.co.uk');
   const [prices,  setPrices]  = useState<Partial<Record<ScreeningType, string>>>(storedPrices ?? {});
+  const [promos,  setPromos]  = useState<PosterPromoId[]>(storedPromos ?? []);
   const [loading, setLoading] = useState(false);
+  const [notice,  setNotice]  = useState<string | null>(null);
 
   const sections = posterSectionsForWeek(weekStart, shows);
+
+  const togglePromo = (id: PosterPromoId) =>
+    setPromos(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]));
 
   const handleGenerate = async () => {
     setCinemaName(name);
@@ -38,18 +46,25 @@ export function ShowtimesPosterModal({ onClose }: Props) {
     setCinemaPhone(phone);
     setCinemaWebsite(website);
     for (const type of sections) setPosterSectionPrice(type, prices[type] ?? '');
+    setPosterPromos(promos);
     setLoading(true);
+    setNotice(null);
     try {
-      await generateShowtimesPoster(weekStart, films, shows, {
+      const { skippedPromos } = await generateShowtimesPoster(weekStart, films, shows, {
         cinemaName: name,
         cinemaAddress: address,
         cinemaPhone: phone,
         cinemaWebsite: website,
         sectionPrices: prices,
+        promos,
       });
+      if (skippedPromos.length > 0) {
+        setNotice(`Poster downloaded. Not enough room for: ${skippedPromos.join(', ')}.`);
+      } else {
+        onClose();
+      }
     } finally {
       setLoading(false);
-      onClose();
     }
   };
 
@@ -135,7 +150,30 @@ export function ShowtimesPosterModal({ onClose }: Props) {
               </div>
             </div>
           )}
+
+          <div>
+            <label className="text-gray-400 text-xs font-medium block mb-1">
+              Promos <span className="text-gray-600 font-normal">(added at the bottom if there's room)</span>
+            </label>
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+              {POSTER_PROMOS.map((p) => (
+                <label key={p.id} className="flex items-center gap-1.5 text-gray-300 text-sm cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={promos.includes(p.id)}
+                    onChange={() => togglePromo(p.id)}
+                    className="accent-purple-600"
+                  />
+                  {p.label}
+                </label>
+              ))}
+            </div>
+          </div>
         </div>
+
+        {notice && (
+          <p className="text-yellow-400 text-xs mt-3">{notice}</p>
+        )}
 
         <p className="text-gray-600 text-xs mt-3">
           Film posters are fetched from TMDB — this may take a few seconds.
