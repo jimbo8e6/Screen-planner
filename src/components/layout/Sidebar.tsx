@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { Wand2, Trash2, Calendar, Key, Film as FilmIcon, Clapperboard, FileDown, ArrowUpDown, Cloud, ChevronsDownUp, ChevronsUpDown, ChevronLeft, ChevronRight, Archive, Image } from 'lucide-react';
+import { Wand2, Trash2, Calendar, Key, Film as FilmIcon, Clapperboard, FileDown, ArrowUpDown, Cloud, ChevronsDownUp, ChevronsUpDown, ChevronLeft, ChevronRight, Archive, Image, FileText } from 'lucide-react';
 import { useStore } from '../../store';
 import { FilmCard } from '../films/FilmCard';
 import { FilmSearch } from '../films/FilmSearch';
@@ -80,6 +80,7 @@ export function Sidebar({ switchToCode, retrySyncConnect }: SidebarProps) {
   const [showArchiveModal, setShowArchiveModal] = useState(false);
   const [showSessionsReportModal, setShowSessionsReportModal] = useState(false);
   const [showPosterModal, setShowPosterModal] = useState(false);
+  const [showLeafletModal, setShowLeafletModal] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>('added');
   const [showSortMenu, setShowSortMenu] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -196,6 +197,14 @@ export function Sidebar({ switchToCode, retrySyncConnect }: SidebarProps) {
           >
             <Image size={12} />
             Showtimes Poster
+          </button>
+          <button
+            onClick={() => setShowLeafletModal(true)}
+            disabled={shows.length === 0}
+            className="flex-1 flex items-center gap-1 justify-center bg-purple-700/80 hover:bg-purple-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs rounded py-1.5 px-2 transition-colors"
+          >
+            <FileText size={12} />
+            Showtimes Leaflet
           </button>
         </div>
       </div>
@@ -349,6 +358,9 @@ export function Sidebar({ switchToCode, retrySyncConnect }: SidebarProps) {
       )}
       {showPosterModal && (
         <ShowtimesPosterModal onClose={() => setShowPosterModal(false)} />
+      )}
+      {showLeafletModal && (
+        <ShowtimesPosterModal leaflet onClose={() => setShowLeafletModal(false)} />
       )}
       </>}
     </aside>

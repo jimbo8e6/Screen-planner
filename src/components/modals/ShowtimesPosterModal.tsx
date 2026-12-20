@@ -11,9 +11,10 @@ const MAX_PROMOS = 6;
 
 interface Props {
   onClose: () => void;
+  leaflet?: boolean;
 }
 
-export function ShowtimesPosterModal({ onClose }: Props) {
+export function ShowtimesPosterModal({ onClose, leaflet = false }: Props) {
   const weekStart   = useStore(s => s.weekStart);
   const films       = useStore(s => s.films);
   const shows       = useStore(s => s.shows);
@@ -60,6 +61,7 @@ export function ShowtimesPosterModal({ onClose }: Props) {
         sectionPrices: prices,
         promoImages,
         upcoming: showUpcoming ? upcomingEvents(weekStart, films, shows, manualEvents) : [],
+        leaflet,
       });
       if (skipped.length > 0) {
         setNotice(`Poster downloaded. Not enough room for: ${skipped.join(', ')}.`);
@@ -77,7 +79,7 @@ export function ShowtimesPosterModal({ onClose }: Props) {
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <Image size={16} className="text-purple-400" />
-            <h2 className="text-white font-semibold">Showtimes Poster</h2>
+            <h2 className="text-white font-semibold">{leaflet ? 'Showtimes Leaflet' : 'Showtimes Poster'}</h2>
           </div>
           <button onClick={onClose} className="text-gray-400 hover:text-white transition-colors">
             <X size={18} />
@@ -85,7 +87,9 @@ export function ShowtimesPosterModal({ onClose }: Props) {
         </div>
 
         <p className="text-gray-400 text-xs mb-4">
-          Generates a "What's On" poster with film posters, all showtimes for the current week, and special screening sections at the bottom.
+          {leaflet
+            ? 'Generates a two-sided leaflet: the front is the showtimes poster, and the reverse has the same layout with each film\'s blurb in place of its showtimes.'
+            : 'Generates a "What\'s On" poster with film posters, all showtimes for the current week, and special screening sections at the bottom.'}
         </p>
 
         <div className="space-y-3">
@@ -217,7 +221,7 @@ export function ShowtimesPosterModal({ onClose }: Props) {
             ) : (
               <>
                 <Image size={13} />
-                Generate Poster
+                {leaflet ? 'Generate Leaflet' : 'Generate Poster'}
               </>
             )}
           </button>

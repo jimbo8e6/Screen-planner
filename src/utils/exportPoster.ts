@@ -224,6 +224,16 @@ export function formatEventDate(e: Pick<UpcomingEvent, 'date' | 'startMinute'>):
   return e.startMinute !== undefined ? `${day} · ${minutesToTimeString(e.startMinute)}` : day;
 }
 
+// Older event films were saved with this placeholder as their synopsis
+const LEGACY_EVENT_OVERVIEW = 'Event cinema screening';
+
+export function blurbFor(film: Film): string {
+  const own = film.blurb?.trim();
+  if (own) return own;
+  const tmdb = film.overview?.trim() ?? '';
+  return tmdb === LEGACY_EVENT_OVERVIEW ? '' : tmdb;
+}
+
 // ── main export ──────────────────────────────────────────────────────────────
 
 export async function generateShowtimesPoster(
@@ -238,6 +248,7 @@ export async function generateShowtimesPoster(
     sectionPrices?: Partial<Record<ScreeningType, string>>;
     promoImages?: PosterPromoImage[];
     upcoming?: UpcomingEvent[];
+    leaflet?: boolean; // adds a reverse page with blurbs in place of showtimes
   }
 ): Promise<{ skipped: string[] }> {
   const upcoming = options.upcoming ?? [];
@@ -286,309 +297,373 @@ export async function generateShowtimesPoster(
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const setFont = registerFonts(doc);
 
-  // ── Cinema name header ────────────────────────────────────────────────────
-  doc.setFillColor(...ROSE);
-  doc.rect(M, HEADER_Y, AW, HEADER_H, 'F');
-  {
-    const name = (options.cinemaName || 'Cinema').toUpperCase();
-    let size = 27;
-    let spacing = 1.9;
-    let width = 0;
-    for (;;) {
-      setFont('light', size, WHITE);
-      width = doc.getTextWidth(name) + spacing * (name.length - 1);
-      if (width <= AW - 10 || size <= 12) break;
-      size -= 1;
-      spacing = size * 0.07;
-    }
-    doc.setCharSpace(spacing);
-    doc.text(name, (PW - width) / 2, HEADER_Y + HEADER_H / 2 + capH(size) / 2);
-    doc.setCharSpace(0);
-  }
-
-  // ── Date + contact line ───────────────────────────────────────────────────
   const endDate = addDays(weekDate, 6);
-  const sameMonth = format(weekDate, 'M') === format(endDate, 'M');
-  const dateStr = sameMonth
-    ? `FRI ${format(weekDate, 'd')} – THU ${format(endDate, 'd MMMM')}`.toUpperCase()
-    : `FRI ${format(weekDate, 'd MMMM')} – THU ${format(endDate, 'd MMMM')}`.toUpperCase();
-  setFont('cond', 17, ROSE);
-  doc.text(dateStr, M, DATE_BASELINE);
-  const dateW = doc.getTextWidth(dateStr);
 
-  const contact = [
-    options.cinemaAddress,
-    options.cinemaPhone ? `Tel: ${options.cinemaPhone}` : null,
-    options.cinemaWebsite,
-  ].filter(Boolean).join(' · ');
-  if (contact) {
-    let size = 7.5;
-    setFont('reg', size, MUTED);
-    while (doc.getTextWidth(contact) > AW - dateW - 4 && size > 5) {
-      size -= 0.25;
-      doc.setFontSize(size);
-    }
-    doc.text(contact, PW - M, DATE_BASELINE, { align: 'right' });
-  }
-
-  // ── Column headers ────────────────────────────────────────────────────────
-  const drawColumnHeaders = (top: number) => {
+  // Draws one side; with blurbs=true the showtimes become film blurbs, same layout
+  const drawPage = (blurbs: boolean): string[] => {
+    // ── Cinema name header ────────────────────────────────────────────────────
     doc.setFillColor(...ROSE);
-    doc.rect(M, top, AW, COLS_H, 'F');
-    setFont('cond', 10.5, WHITE);
-    const baseline = top + COLS_H / 2 + capH(10.5) / 2;
-    doc.text('FILM', M + 2, baseline);
-    for (let i = 0; i < 7; i++) {
-      doc.text(
-        `${DAY_SHORT[i]} ${format(addDays(weekDate, i), 'd')}`,
-        M + FILM_COL + i * DAY_COL + DAY_COL / 2,
-        baseline,
-        { align: 'center' }
-      );
-    }
-  };
-  drawColumnHeaders(COLS_Y);
-
-  // ── Row heights: stretch rows to fill the page above the special sections ─
-  const defaultCols = (n: number) => (n === 4 ? 2 : Math.min(3, n));
-  const boxHeight = (n: number, cols = defaultCols(n)) => BANNER_H + Math.ceil(n / cols) * ITEM_ROW_H;
-  const footerH = sections.reduce((h, s) => h + SECTION_GAP + boxHeight(s.films.length), 0);
-
-  const showsFor = (filmId: string, date: string) =>
-    regularShows
-      .filter((s) => s.filmId === filmId && s.date === date)
-      .sort((a, b) => a.startMinute - b.startMinute);
-
-  const minHeights = mainFilms.map((f) => {
-    const maxTimes = Math.max(0, ...dayDates.map((d) => showsFor(f.id, d).length));
-    return Math.max(MIN_ROW_H, maxTimes * TIME_LINE_H + 5);
-  });
-  const avail = BOTTOM - TABLE_TOP - footerH;
-  const baseRowH = mainFilms.length ? Math.min(MAX_ROW_H, avail / mainFilms.length) : 0;
-
-  // ── Certificate badge ─────────────────────────────────────────────────────
-  const drawCert = (cert: string, x: number, centerY: number): number => {
-    const label = cert.toUpperCase();
-    const style = CERT_STYLE[label] ?? CERT_DEFAULT;
-    const h = 3.9;
-    setFont('cond', 8, style.fg);
-    const w = Math.max(h, doc.getTextWidth(label) + 2.4);
-    doc.setFillColor(...style.bg);
-    doc.roundedRect(x, centerY - h / 2, w, h, h / 2, h / 2, 'F');
-    doc.text(label, x + w / 2, centerY + capH(8) / 2, { align: 'center' });
-    return w;
-  };
-
-  // ── Main table rows ───────────────────────────────────────────────────────
-  let y = TABLE_TOP;
-  mainFilms.forEach((film, ri) => {
-    const rowH = Math.max(baseRowH, minHeights[ri]);
-    if (y + rowH > BOTTOM) {
-      doc.addPage();
-      drawColumnHeaders(M);
-      y = M + COLS_H;
-    }
-
-    doc.setFillColor(...(ri % 2 === 0 ? WHITE : ROSE_TINT));
-    doc.rect(M, y, AW, rowH, 'F');
-
-    // Poster fills the full row height
-    const imgW = rowH * (2 / 3);
-    drawImage(doc, imgCache.get(film.id), M, y, imgW, rowH);
-
-    // Title + certificate / note
-    const tx = M + imgW + 2.5;
-    const tw = FILM_COL - imgW - 3.5;
-    setFont('cond', 13, INDIGO);
-    const lines: string[] = doc.splitTextToSize(film.title.toUpperCase(), tw).slice(0, 3);
-    const cert = film.certificate?.trim();
-    const note = film.posterNote?.trim();
-    const hasMeta = !!(cert || note);
-    const blockH = (lines.length - 1) * TITLE_LINE_H + capH(13) + (hasMeta ? META_H : 0);
-    const firstBaseline = y + (rowH - blockH) / 2 + capH(13);
-    lines.forEach((line, i) => doc.text(line, tx, firstBaseline + i * TITLE_LINE_H));
-
-    if (hasMeta) {
-      const metaY = firstBaseline + (lines.length - 1) * TITLE_LINE_H + 3.35;
-      let cx = tx;
-      if (cert) cx += drawCert(cert, cx, metaY);
-      if (note) {
-        setFont('reg', 8, MUTED);
-        doc.text(cert ? ` · ${note}` : note, cx + (cert ? 0.4 : 0), metaY + capH(8) / 2);
+    doc.rect(M, HEADER_Y, AW, HEADER_H, 'F');
+    {
+      const name = (options.cinemaName || 'Cinema').toUpperCase();
+      let size = 27;
+      let spacing = 1.9;
+      let width = 0;
+      for (;;) {
+        setFont('light', size, WHITE);
+        width = doc.getTextWidth(name) + spacing * (name.length - 1);
+        if (width <= AW - 10 || size <= 12) break;
+        size -= 1;
+        spacing = size * 0.07;
       }
+      doc.setCharSpace(spacing);
+      doc.text(name, (PW - width) / 2, HEADER_Y + HEADER_H / 2 + capH(size) / 2);
+      doc.setCharSpace(0);
     }
 
-    // Times
-    for (let di = 0; di < 7; di++) {
-      const cx = M + FILM_COL + di * DAY_COL + DAY_COL / 2;
-      const daySh = showsFor(film.id, dayDates[di]);
-      if (daySh.length === 0) {
-        setFont('reg', 11, DASH);
-        doc.text('–', cx, y + rowH / 2 + capH(11) / 2, { align: 'center' });
-        continue;
+    // ── Date + contact line ───────────────────────────────────────────────────
+    const sameMonth = format(weekDate, 'M') === format(endDate, 'M');
+    const dateStr = sameMonth
+      ? `FRI ${format(weekDate, 'd')} – THU ${format(endDate, 'd MMMM')}`.toUpperCase()
+      : `FRI ${format(weekDate, 'd MMMM')} – THU ${format(endDate, 'd MMMM')}`.toUpperCase();
+    setFont('cond', 17, ROSE);
+    doc.text(dateStr, M, DATE_BASELINE);
+    const dateW = doc.getTextWidth(dateStr);
+
+    const contact = [
+      options.cinemaAddress,
+      options.cinemaPhone ? `Tel: ${options.cinemaPhone}` : null,
+      options.cinemaWebsite,
+    ].filter(Boolean).join(' · ');
+    if (contact) {
+      let size = 7.5;
+      setFont('reg', size, MUTED);
+      while (doc.getTextWidth(contact) > AW - dateW - 4 && size > 5) {
+        size -= 0.25;
+        doc.setFontSize(size);
       }
-      setFont('semi', 11.5, INK);
-      const first = y + rowH / 2 - ((daySh.length - 1) * TIME_LINE_H) / 2 + capH(11.5) / 2;
-      daySh.forEach((sh, i) => {
-        doc.text(minutesToTimeString(sh.startMinute), cx, first + i * TIME_LINE_H, { align: 'center' });
-      });
+      doc.text(contact, PW - M, DATE_BASELINE, { align: 'right' });
     }
 
-    y += rowH;
-  });
+    // ── Column headers ────────────────────────────────────────────────────────
+    const drawColumnHeaders = (top: number) => {
+      doc.setFillColor(...ROSE);
+      doc.rect(M, top, AW, COLS_H, 'F');
+      setFont('cond', 10.5, WHITE);
+      const baseline = top + COLS_H / 2 + capH(10.5) / 2;
+      doc.text('FILM', M + 2, baseline);
+      if (blurbs) {
+        doc.text('ABOUT THE FILM', M + FILM_COL + 2.5, baseline);
+        return;
+      }
+      for (let i = 0; i < 7; i++) {
+        doc.text(
+          `${DAY_SHORT[i]} ${format(addDays(weekDate, i), 'd')}`,
+          M + FILM_COL + i * DAY_COL + DAY_COL / 2,
+          baseline,
+          { align: 'center' }
+        );
+      }
+    };
+    drawColumnHeaders(COLS_Y);
 
-  // ── Boxed sections (special screenings, upcoming events) ──────────────────
-  interface BoxItem {
-    image: string | null | undefined;
-    title: string;
-    cert?: string;
-    detail: string;
-  }
+    // ── Row heights: stretch rows to fill the page above the special sections ─
+    const defaultCols = (n: number) => (n === 4 ? 2 : Math.min(3, n));
+    const boxHeight = (n: number, cols = defaultCols(n)) => BANNER_H + Math.ceil(n / cols) * ITEM_ROW_H;
+    const footerH = sections.reduce((h, s) => h + SECTION_GAP + boxHeight(s.films.length), 0);
 
-  const drawItemBox = (top: number, label: string, items: BoxItem[], cols: number) => {
-    const h = boxHeight(items.length, cols);
-    doc.setFillColor(...ROSE_TINT);
-    doc.roundedRect(M, top, AW, h, 2, 2, 'F');
-    doc.setFillColor(...ROSE);
-    doc.roundedRect(M, top, AW, BANNER_H, 2, 2, 'F');
-    doc.rect(M, top + BANNER_H - 2, AW, 2, 'F');
-    doc.setDrawColor(...ROSE);
-    doc.setLineWidth(0.3);
-    doc.roundedRect(M, top, AW, h, 2, 2, 'S');
+    const showsFor = (filmId: string, date: string) =>
+      regularShows
+        .filter((s) => s.filmId === filmId && s.date === date)
+        .sort((a, b) => a.startMinute - b.startMinute);
 
-    setFont('cond', 11, WHITE);
-    doc.text(label, PW / 2, top + BANNER_H / 2 + capH(11) / 2, { align: 'center' });
+    const minHeights = mainFilms.map((f) => {
+      const maxTimes = Math.max(0, ...dayDates.map((d) => showsFor(f.id, d).length));
+      return Math.max(MIN_ROW_H, maxTimes * TIME_LINE_H + 5);
+    });
+    const avail = BOTTOM - TABLE_TOP - footerH;
+    const baseRowH = mainFilms.length ? Math.min(MAX_ROW_H, avail / mainFilms.length) : 0;
 
-    const itemW = AW / cols;
-    const IMG_W = 14;
-    const IMG_H = 20;
-    const LINE_H = 4.2;
+    // ── Blurb text helpers ────────────────────────────────────────────────────
+    // Cuts to maxLines, ending the last line with an ellipsis (uses the current font)
+    const clampLines = (lines: string[], maxLines: number, width: number): string[] => {
+      if (lines.length <= maxLines) return lines;
+      if (maxLines <= 0) return [];
+      const out = lines.slice(0, maxLines);
+      let last = out[maxLines - 1].replace(/[\s.,;:]+$/, '');
+      while (last && doc.getTextWidth(`${last}…`) > width) last = last.replace(/\s*\S+$/, '');
+      out[maxLines - 1] = `${last}…`;
+      return out;
+    };
 
-    items.forEach((item, idx) => {
-      const ix = M + (idx % cols) * itemW;
-      const iy = top + BANNER_H + Math.floor(idx / cols) * ITEM_ROW_H;
+    const drawRowBlurb = (text: string, x: number, top: number, w: number, h: number) => {
+      if (!text) return;
+      const pad = 2.5;
+      const tw = w - pad * 2;
+      const maxH = h - 3;
+      let size = 9;
+      let lineH = 0;
+      let lines: string[] = [];
+      for (;;) {
+        setFont('reg', size, INK);
+        lineH = size * 0.3528 * 1.3;
+        lines = doc.splitTextToSize(text, tw);
+        if (lines.length * lineH <= maxH || size <= 6.5) break;
+        size -= 0.25;
+      }
+      lines = clampLines(lines, Math.max(1, Math.floor(maxH / lineH)), tw);
+      const first = top + h / 2 - ((lines.length - 1) * lineH) / 2 + capH(size) / 2;
+      lines.forEach((line, i) => doc.text(line, x + pad, first + i * lineH));
+    };
 
-      drawImage(doc, item.image, ix + 2.5, iy + (ITEM_ROW_H - IMG_H) / 2, IMG_W, IMG_H);
+    // ── Certificate badge ─────────────────────────────────────────────────────
+    const drawCert = (cert: string, x: number, centerY: number): number => {
+      const label = cert.toUpperCase();
+      const style = CERT_STYLE[label] ?? CERT_DEFAULT;
+      const h = 3.9;
+      setFont('cond', 8, style.fg);
+      const w = Math.max(h, doc.getTextWidth(label) + 2.4);
+      doc.setFillColor(...style.bg);
+      doc.roundedRect(x, centerY - h / 2, w, h, h / 2, h / 2, 'F');
+      doc.text(label, x + w / 2, centerY + capH(8) / 2, { align: 'center' });
+      return w;
+    };
 
-      const tx = ix + 2.5 + IMG_W + 3;
-      const tw = itemW - (2.5 + IMG_W + 3) - 2.5;
+    // ── Main table rows ───────────────────────────────────────────────────────
+    let y = TABLE_TOP;
+    mainFilms.forEach((film, ri) => {
+      const rowH = Math.max(baseRowH, minHeights[ri]);
+      if (y + rowH > BOTTOM) {
+        doc.addPage();
+        drawColumnHeaders(M);
+        y = M + COLS_H;
+      }
 
-      setFont('semi', 9.5, INDIGO);
-      const titleLines: string[] = doc.splitTextToSize(item.title, tw).slice(0, 3);
-      const lastTitleW = doc.getTextWidth(titleLines[titleLines.length - 1]);
+      doc.setFillColor(...(ri % 2 === 0 ? WHITE : ROSE_TINT));
+      doc.rect(M, y, AW, rowH, 'F');
 
-      const cert = item.cert?.trim();
-      const certText = cert ? `(${cert.toUpperCase()})` : '';
-      setFont('reg', 9.5, INDIGO);
-      const certW = certText ? doc.getTextWidth(certText) : 0;
-      const certInline = !!certText && lastTitleW + 1.2 + certW <= tw;
+      // Poster fills the full row height
+      const imgW = rowH * (2 / 3);
+      drawImage(doc, imgCache.get(film.id), M, y, imgW, rowH);
 
-      setFont('semi', 9.5, INDIGO);
-      const detailLines: string[] = item.detail ? doc.splitTextToSize(item.detail, tw).slice(0, 2) : [];
+      // Title + certificate / note
+      const tx = M + imgW + 2.5;
+      const tw = FILM_COL - imgW - 3.5;
+      setFont('cond', 13, INDIGO);
+      const lines: string[] = doc.splitTextToSize(film.title.toUpperCase(), tw).slice(0, 3);
+      const cert = film.certificate?.trim();
+      const note = film.posterNote?.trim();
+      const hasMeta = !!(cert || note);
+      const blockH = (lines.length - 1) * TITLE_LINE_H + capH(13) + (hasMeta ? META_H : 0);
+      const firstBaseline = y + (rowH - blockH) / 2 + capH(13);
+      lines.forEach((line, i) => doc.text(line, tx, firstBaseline + i * TITLE_LINE_H));
 
-      const totalLines = titleLines.length + (certText && !certInline ? 1 : 0) + detailLines.length;
-      const blockH = (totalLines - 1) * LINE_H + capH(9.5);
-      let baseline = iy + (ITEM_ROW_H - blockH) / 2 + capH(9.5);
-
-      setFont('semi', 9.5, INDIGO);
-      titleLines.forEach((line, i) => {
-        doc.text(line, tx, baseline);
-        if (i < titleLines.length - 1) baseline += LINE_H;
-      });
-      if (certText) {
-        setFont('reg', 9.5, INDIGO);
-        if (certInline) {
-          doc.text(certText, tx + lastTitleW + 1.2, baseline);
-        } else {
-          baseline += LINE_H;
-          doc.text(certText, tx, baseline);
+      if (hasMeta) {
+        const metaY = firstBaseline + (lines.length - 1) * TITLE_LINE_H + 3.35;
+        let cx = tx;
+        if (cert) cx += drawCert(cert, cx, metaY);
+        if (note) {
+          setFont('reg', 8, MUTED);
+          doc.text(cert ? ` · ${note}` : note, cx + (cert ? 0.4 : 0), metaY + capH(8) / 2);
         }
       }
-      setFont('semi', 9.5, INDIGO);
-      detailLines.forEach((line) => {
-        baseline += LINE_H;
-        doc.text(line, tx, baseline);
-      });
+
+      if (blurbs) {
+        drawRowBlurb(blurbFor(film), M + FILM_COL, y, AW - FILM_COL, rowH);
+        y += rowH;
+        return;
+      }
+
+      // Times
+      for (let di = 0; di < 7; di++) {
+        const cx = M + FILM_COL + di * DAY_COL + DAY_COL / 2;
+        const daySh = showsFor(film.id, dayDates[di]);
+        if (daySh.length === 0) {
+          setFont('reg', 11, DASH);
+          doc.text('–', cx, y + rowH / 2 + capH(11) / 2, { align: 'center' });
+          continue;
+        }
+        setFont('semi', 11.5, INK);
+        const first = y + rowH / 2 - ((daySh.length - 1) * TIME_LINE_H) / 2 + capH(11.5) / 2;
+        daySh.forEach((sh, i) => {
+          doc.text(minutesToTimeString(sh.startMinute), cx, first + i * TIME_LINE_H, { align: 'center' });
+        });
+      }
+
+      y += rowH;
     });
 
-    return h;
-  };
-
-  for (const section of sections) {
-    const cols = defaultCols(section.films.length);
-    const h = boxHeight(section.films.length, cols);
-    y += SECTION_GAP;
-    if (y + h > BOTTOM) {
-      doc.addPage();
-      y = M;
+    // ── Boxed sections (special screenings, upcoming events) ──────────────────
+    interface BoxItem {
+      image: string | null | undefined;
+      title: string;
+      cert?: string;
+      detail: string;
+      small?: boolean; // detail is a blurb: smaller text, as many lines as fit
     }
-    const price = options.sectionPrices?.[section.type]?.trim();
-    y += drawItemBox(
-      y,
-      POSTER_SECTION_LABELS[section.type] + (price ? ` · ${price}` : ''),
-      section.films.map((film) => ({
-        image: imgCache.get(film.id),
-        title: film.title,
-        cert: film.certificate,
-        detail: section.shows
-          .filter((s) => s.filmId === film.id)
-          .map((s) => `${DAY_TITLE[dayDates.indexOf(s.date)]} ${minutesToTimeString(s.startMinute)}`)
-          .join(', '),
-      })),
-      cols
-    );
-  }
 
-  // ── Upcoming Event Cinema, only if it fits in the space left ──────────────
-  const skipped: string[] = [];
-  if (upcoming.length > 0) {
-    const n = upcoming.length;
-    const colOptions = n === 4 ? [2, 4] : [defaultCols(n)];
-    const cols = colOptions.find((c) => y + SECTION_GAP + boxHeight(n, c) <= BOTTOM);
-    if (cols === undefined) {
-      skipped.push('Upcoming Event Cinema');
-    } else {
+    const drawItemBox = (top: number, label: string, items: BoxItem[], cols: number) => {
+      const h = boxHeight(items.length, cols);
+      doc.setFillColor(...ROSE_TINT);
+      doc.roundedRect(M, top, AW, h, 2, 2, 'F');
+      doc.setFillColor(...ROSE);
+      doc.roundedRect(M, top, AW, BANNER_H, 2, 2, 'F');
+      doc.rect(M, top + BANNER_H - 2, AW, 2, 'F');
+      doc.setDrawColor(...ROSE);
+      doc.setLineWidth(0.3);
+      doc.roundedRect(M, top, AW, h, 2, 2, 'S');
+
+      setFont('cond', 11, WHITE);
+      doc.text(label, PW / 2, top + BANNER_H / 2 + capH(11) / 2, { align: 'center' });
+
+      const itemW = AW / cols;
+      const IMG_W = 14;
+      const IMG_H = 20;
+      const LINE_H = 4.2;
+
+      items.forEach((item, idx) => {
+        const ix = M + (idx % cols) * itemW;
+        const iy = top + BANNER_H + Math.floor(idx / cols) * ITEM_ROW_H;
+
+        drawImage(doc, item.image, ix + 2.5, iy + (ITEM_ROW_H - IMG_H) / 2, IMG_W, IMG_H);
+
+        const tx = ix + 2.5 + IMG_W + 3;
+        const tw = itemW - (2.5 + IMG_W + 3) - 2.5;
+
+        setFont('semi', 9.5, INDIGO);
+        const titleLines: string[] = doc.splitTextToSize(item.title, tw).slice(0, 3);
+        const lastTitleW = doc.getTextWidth(titleLines[titleLines.length - 1]);
+
+        const cert = item.cert?.trim();
+        const certText = cert ? `(${cert.toUpperCase()})` : '';
+        setFont('reg', 9.5, INDIGO);
+        const certW = certText ? doc.getTextWidth(certText) : 0;
+        const certInline = !!certText && lastTitleW + 1.2 + certW <= tw;
+
+        const titleCount = titleLines.length + (certText && !certInline ? 1 : 0);
+        const detailLineH = item.small ? 3.2 : LINE_H;
+        const setDetailFont = () =>
+          item.small ? setFont('reg', 7.5, INK) : setFont('semi', 9.5, INDIGO);
+        setDetailFont();
+        const maxDetail = item.small
+          ? Math.floor((ITEM_ROW_H - 4 - capH(9.5) - (titleCount - 1) * LINE_H) / detailLineH)
+          : 2;
+        const detailLines = clampLines(item.detail ? doc.splitTextToSize(item.detail, tw) : [], maxDetail, tw);
+
+        const blockH = (titleCount - 1) * LINE_H + capH(9.5) + detailLines.length * detailLineH;
+        let baseline = iy + (ITEM_ROW_H - blockH) / 2 + capH(9.5);
+
+        setFont('semi', 9.5, INDIGO);
+        titleLines.forEach((line, i) => {
+          doc.text(line, tx, baseline);
+          if (i < titleLines.length - 1) baseline += LINE_H;
+        });
+        if (certText) {
+          setFont('reg', 9.5, INDIGO);
+          if (certInline) {
+            doc.text(certText, tx + lastTitleW + 1.2, baseline);
+          } else {
+            baseline += LINE_H;
+            doc.text(certText, tx, baseline);
+          }
+        }
+        setDetailFont();
+        detailLines.forEach((line) => {
+          baseline += detailLineH;
+          doc.text(line, tx, baseline);
+        });
+      });
+
+      return h;
+    };
+
+    for (const section of sections) {
+      const cols = defaultCols(section.films.length);
+      const h = boxHeight(section.films.length, cols);
       y += SECTION_GAP;
+      if (y + h > BOTTOM) {
+        doc.addPage();
+        y = M;
+      }
+      const price = options.sectionPrices?.[section.type]?.trim();
       y += drawItemBox(
         y,
-        'UPCOMING EVENT CINEMA',
-        upcoming.map((e) => ({
-          image: e.poster ?? (e.film ? imgCache.get(e.film.id) : null),
-          title: e.title,
-          cert: e.film?.certificate,
-          detail: formatEventDate(e),
+        POSTER_SECTION_LABELS[section.type] + (price ? ` · ${price}` : ''),
+        section.films.map((film) => ({
+          image: imgCache.get(film.id),
+          title: film.title,
+          cert: film.certificate,
+          small: blurbs,
+          detail: blurbs
+            ? blurbFor(film)
+            : section.shows
+              .filter((s) => s.filmId === film.id)
+              .map((s) => `${DAY_TITLE[dayDates.indexOf(s.date)]} ${minutesToTimeString(s.startMinute)}`)
+              .join(', '),
         })),
         cols
       );
     }
-  }
 
-  // ── Promo images in whatever space is left on the last page ──────────────
-  const promos = options.promoImages ?? [];
-  const promoTop = y + PROMO_GAP;
-  const boxes = layoutPromos(
-    promos.map(({ dataUrl }) => {
-      const { width, height } = doc.getImageProperties(dataUrl);
-      return width / height;
-    }),
-    { x: M, y: promoTop, width: AW, height: BOTTOM - promoTop, gap: PROMO_GAP, minH: PROMO_MIN_H, maxH: PROMO_MAX_H }
-  );
-  for (const box of boxes) {
-    doc.saveGraphicsState();
-    doc.roundedRect(box.x, box.y, box.w, box.h, 2, 2, null);
-    doc.clip();
-    doc.discardPath();
-    doc.addImage(promos[box.index].dataUrl, 'JPEG', box.x, box.y, box.w, box.h);
-    doc.restoreGraphicsState();
-    doc.setDrawColor(...ROSE);
-    doc.setLineWidth(0.3);
-    doc.roundedRect(box.x, box.y, box.w, box.h, 2, 2, 'S');
+    // ── Upcoming Event Cinema, only if it fits in the space left ──────────────
+    const skipped: string[] = [];
+    if (upcoming.length > 0) {
+      const n = upcoming.length;
+      const colOptions = n === 4 ? [2, 4] : [defaultCols(n)];
+      const cols = colOptions.find((c) => y + SECTION_GAP + boxHeight(n, c) <= BOTTOM);
+      if (cols === undefined) {
+        skipped.push('Upcoming Event Cinema');
+      } else {
+        y += SECTION_GAP;
+        y += drawItemBox(
+          y,
+          'UPCOMING EVENT CINEMA',
+          upcoming.map((e) => ({
+            image: e.poster ?? (e.film ? imgCache.get(e.film.id) : null),
+            title: e.title,
+            cert: e.film?.certificate,
+            detail: formatEventDate(e),
+          })),
+          cols
+        );
+      }
+    }
+
+    // ── Promo images in whatever space is left on the last page ──────────────
+    const promos = options.promoImages ?? [];
+    const promoTop = y + PROMO_GAP;
+    const boxes = layoutPromos(
+      promos.map(({ dataUrl }) => {
+        const { width, height } = doc.getImageProperties(dataUrl);
+        return width / height;
+      }),
+      { x: M, y: promoTop, width: AW, height: BOTTOM - promoTop, gap: PROMO_GAP, minH: PROMO_MIN_H, maxH: PROMO_MAX_H }
+    );
+    for (const box of boxes) {
+      doc.saveGraphicsState();
+      doc.roundedRect(box.x, box.y, box.w, box.h, 2, 2, null);
+      doc.clip();
+      doc.discardPath();
+      doc.addImage(promos[box.index].dataUrl, 'JPEG', box.x, box.y, box.w, box.h);
+      doc.restoreGraphicsState();
+      doc.setDrawColor(...ROSE);
+      doc.setLineWidth(0.3);
+      doc.roundedRect(box.x, box.y, box.w, box.h, 2, 2, 'S');
+    }
+    const placed = new Set(boxes.map((b) => promos[b.index].id));
+    return [...skipped, ...promos.filter((p) => !placed.has(p.id)).map((p) => p.name)];
+  };
+
+  const skipped = drawPage(false);
+  if (options.leaflet) {
+    doc.addPage();
+    drawPage(true);
   }
-  const placed = new Set(boxes.map((b) => promos[b.index].id));
 
   // ── Output ────────────────────────────────────────────────────────────────
-  const name = `showtimes-${weekStart}.pdf`;
-  const title = `Showtimes ${format(weekDate, 'd MMM')}–${format(endDate, 'd MMM yyyy')}`;
+  const kind = options.leaflet ? 'leaflet' : 'showtimes';
+  const name = `${kind}-${weekStart}.pdf`;
+  const title = `${options.leaflet ? 'Leaflet' : 'Showtimes'} ${format(weekDate, 'd MMM')}–${format(endDate, 'd MMM yyyy')}`;
   triggerDownloadOrShare(doc.output('blob'), name, title);
-  return { skipped: [...skipped, ...promos.filter((p) => !placed.has(p.id)).map((p) => p.name)] };
+  return { skipped };
 }

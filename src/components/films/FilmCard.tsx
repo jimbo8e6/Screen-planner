@@ -23,6 +23,7 @@ export function FilmCard({ film, collapsed = false }: Props) {
   const setFilmAttributes = useStore((s) => s.setFilmAttributes);
   const setFilmCertificate = useStore((s) => s.setFilmCertificate);
   const setFilmPosterNote = useStore((s) => s.setFilmPosterNote);
+  const setFilmBlurb = useStore((s) => s.setFilmBlurb);
   const setFilmCustomPoster = useStore((s) => s.setFilmCustomPoster);
   const refreshFilmFromTMDB = useStore((s) => s.refreshFilmFromTMDB);
   const apiKey = useStore((s) => s.tmdbApiKey);
@@ -282,6 +283,20 @@ export function FilmCard({ film, collapsed = false }: Props) {
                 className="w-full bg-gray-700 text-white text-xs rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-500 placeholder-gray-600"
               />
             </div>
+          </div>
+
+          {/* Leaflet blurb */}
+          <div>
+            <p className="text-gray-400 text-xs mb-1 font-medium">
+              Leaflet blurb <span className="text-gray-600 font-normal">(blank uses the TMDB synopsis)</span>
+            </p>
+            <textarea
+              rows={3}
+              placeholder={film.overview && film.overview !== 'Event cinema screening' ? film.overview : 'Write a short description for the leaflet'}
+              value={film.blurb ?? ''}
+              onChange={(e) => setFilmBlurb(film.id, e.target.value)}
+              className="w-full bg-gray-700 text-white text-xs rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-500 placeholder-gray-500 resize-y"
+            />
           </div>
 
           {/* Screening term */}
