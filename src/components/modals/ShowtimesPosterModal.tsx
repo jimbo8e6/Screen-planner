@@ -40,6 +40,7 @@ export function ShowtimesPosterModal({ onClose, leaflet = false }: Props) {
   const [website, setWebsite] = useState(storedWeb   || 'parkwaycinemas.co.uk');
   const [prices,  setPrices]  = useState<Partial<Record<ScreeningType, string>>>(storedPrices ?? {});
   const [loading, setLoading] = useState(false);
+  const [twoUp,   setTwoUp]   = useState(true);
   const [notice,  setNotice]  = useState<string | null>(null);
 
   const sections = posterSectionsForWeek(weekStart, shows);
@@ -62,6 +63,7 @@ export function ShowtimesPosterModal({ onClose, leaflet = false }: Props) {
         promoImages,
         upcoming: showUpcoming ? upcomingEvents(weekStart, films, shows, manualEvents) : [],
         leaflet,
+        twoUp,
       });
       if (skipped.length > 0) {
         setNotice(`Poster downloaded. Not enough room for: ${skipped.join(', ')}.`);
@@ -93,6 +95,36 @@ export function ShowtimesPosterModal({ onClose, leaflet = false }: Props) {
         </p>
 
         <div className="space-y-3">
+          {leaflet && (
+            <div>
+              <label className="text-gray-400 text-xs font-medium block mb-1">Print layout</label>
+              <div className="grid grid-cols-2 gap-2">
+                {([
+                  [true, '2 per A4 sheet', 'A5 leaflets, cut in half'],
+                  [false, '1 per A4 sheet', 'Full-size A4 leaflet'],
+                ] as const).map(([value, label, hint]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => setTwoUp(value)}
+                    className={`text-left rounded px-2.5 py-1.5 border text-xs transition-colors ${
+                      twoUp === value
+                        ? 'border-purple-500 bg-purple-700/30 text-white'
+                        : 'border-gray-600 bg-gray-700/50 text-gray-300 hover:border-gray-500'
+                    }`}
+                  >
+                    <span className="block font-medium">{label}</span>
+                    <span className="block text-gray-400 text-[11px]">{hint}</span>
+                  </button>
+                ))}
+              </div>
+              {twoUp && (
+                <p className="text-gray-500 text-[11px] mt-1.5 leading-snug">
+                  Print double-sided at actual size (100%), flipping on the short edge, then cut each sheet down the middle.
+                </p>
+              )}
+            </div>
+          )}
           <div>
             <label className="text-gray-400 text-xs font-medium block mb-1">Cinema name</label>
             <input

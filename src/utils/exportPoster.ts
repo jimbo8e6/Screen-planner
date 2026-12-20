@@ -3,6 +3,7 @@ import { format, addDays, parseISO } from 'date-fns';
 import type { Film, Show, ScreeningType, PosterPromoImage, ManualEvent } from '../types';
 import { minutesToTimeString } from './time';
 import { triggerDownloadOrShare } from './exportPdf';
+import { twoUpA4 } from './twoUp';
 import { layoutPromos } from './posterPromos';
 
 const TMDB_IMG = 'https://image.tmdb.org/t/p/w185';
@@ -249,6 +250,7 @@ export async function generateShowtimesPoster(
     promoImages?: PosterPromoImage[];
     upcoming?: UpcomingEvent[];
     leaflet?: boolean; // adds a reverse page with blurbs in place of showtimes
+    twoUp?: boolean; // leaflet only: two A5 copies side by side on each A4 sheet
   }
 ): Promise<{ skipped: string[] }> {
   const upcoming = options.upcoming ?? [];
@@ -662,8 +664,13 @@ export async function generateShowtimesPoster(
 
   // ── Output ────────────────────────────────────────────────────────────────
   const kind = options.leaflet ? 'leaflet' : 'showtimes';
-  const name = `${kind}-${weekStart}.pdf`;
+  const twoUp = options.leaflet && options.twoUp;
+  const name = `${kind}${twoUp ? '-2up' : ''}-${weekStart}.pdf`;
   const title = `${options.leaflet ? 'Leaflet' : 'Showtimes'} ${format(weekDate, 'd MMM')}–${format(endDate, 'd MMM yyyy')}`;
-  triggerDownloadOrShare(doc.output('blob'), name, title);
+  doc.setProperties({ title });
+  const blob = twoUp
+    ? new Blob([(await twoUpA4(doc.output('arraybuffer'))) as BlobPart], { type: 'application/pdf' })
+    : doc.output('blob');
+  triggerDownloadOrShare(blob, name, title);
   return { skipped };
 }
