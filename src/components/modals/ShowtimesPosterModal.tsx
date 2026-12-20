@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { X, Image } from 'lucide-react';
 import { useStore } from '../../store';
-import { generateShowtimesPoster, posterSectionsForWeek, POSTER_SECTION_LABELS } from '../../utils/exportPoster';
+import { generateShowtimesPoster, posterSectionsForWeek, upcomingEvents, POSTER_SECTION_LABELS } from '../../utils/exportPoster';
 import { fileToPromoDataUrl } from '../../utils/posterImage';
 import { PosterUpload } from '../films/PosterUpload';
+import { UpcomingEventsEditor } from './UpcomingEventsEditor';
 import type { ScreeningType } from '../../types';
 
 const MAX_PROMOS = 6;
@@ -29,6 +30,8 @@ export function ShowtimesPosterModal({ onClose }: Props) {
   const promoImages = useStore(s => s.posterPromoImages);
   const addPosterPromoImage = useStore(s => s.addPosterPromoImage);
   const removePosterPromoImage = useStore(s => s.removePosterPromoImage);
+  const manualEvents = useStore(s => s.manualEvents);
+  const showUpcoming = useStore(s => s.showUpcomingEvents);
 
   const [name,    setName]    = useState(storedName  || 'Playhouse Cinema Louth');
   const [address, setAddress] = useState(storedAddr  || 'Cannon Street, Louth');
@@ -49,16 +52,17 @@ export function ShowtimesPosterModal({ onClose }: Props) {
     setLoading(true);
     setNotice(null);
     try {
-      const { skippedPromos } = await generateShowtimesPoster(weekStart, films, shows, {
+      const { skipped } = await generateShowtimesPoster(weekStart, films, shows, {
         cinemaName: name,
         cinemaAddress: address,
         cinemaPhone: phone,
         cinemaWebsite: website,
         sectionPrices: prices,
         promoImages,
+        upcoming: showUpcoming ? upcomingEvents(weekStart, films, shows, manualEvents) : [],
       });
-      if (skippedPromos.length > 0) {
-        setNotice(`Poster downloaded. Not enough room for: ${skippedPromos.join(', ')}.`);
+      if (skipped.length > 0) {
+        setNotice(`Poster downloaded. Not enough room for: ${skipped.join(', ')}.`);
       } else {
         onClose();
       }
@@ -149,6 +153,8 @@ export function ShowtimesPosterModal({ onClose }: Props) {
               </div>
             </div>
           )}
+
+          <UpcomingEventsEditor />
 
           <div>
             <label className="text-gray-400 text-xs font-medium block mb-1">

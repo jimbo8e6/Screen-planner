@@ -22,6 +22,8 @@ function extractPayload(state: ReturnType<typeof useStore.getState>) {
     cinemaWebsite: state.cinemaWebsite,
     posterSectionPrices: state.posterSectionPrices,
     posterPromoImages: state.posterPromoImages,
+    manualEvents: state.manualEvents,
+    showUpcomingEvents: state.showUpcomingEvents,
   };
 }
 

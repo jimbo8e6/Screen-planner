@@ -1,6 +1,6 @@
 import jsPDF from 'jspdf';
 import { format, addDays, parseISO } from 'date-fns';
-import type { Film, Show, ScreeningType, PosterPromoImage } from '../types';
+import type { Film, Show, ScreeningType, PosterPromoImage, ManualEvent } from '../types';
 import { minutesToTimeString } from './time';
 import { triggerDownloadOrShare } from './exportPdf';
 import { layoutPromos } from './posterPromos';
@@ -185,6 +185,45 @@ export function posterSectionsForWeek(weekStart: string, shows: Show[]): Screeni
   return POSTER_SECTION_ORDER.filter((t) => types.has(t));
 }
 
+export interface UpcomingEvent {
+  key: string;
+  title: string;
+  date: string;
+  startMinute?: number;
+  film?: Film;
+  poster?: string;
+  manualId?: string;
+}
+
+// Next Event Cinema dates after the poster week: tagged shows from the schedule plus manual entries
+export function upcomingEvents(
+  weekStart: string,
+  films: Film[],
+  shows: Show[],
+  manual: ManualEvent[],
+  limit = 4
+): UpcomingEvent[] {
+  const lastDay = weekDays(weekStart).dayDates[6];
+  const filmById = new Map(films.map((f) => [f.id, f]));
+  const fromSchedule: UpcomingEvent[] = shows
+    .filter((s) => s.screeningType === 'event-cinema' && s.date > lastDay && filmById.has(s.filmId))
+    .map((s) => {
+      const film = filmById.get(s.filmId)!;
+      return { key: s.id, title: film.title, date: s.date, startMinute: s.startMinute, film };
+    });
+  const fromManual: UpcomingEvent[] = manual
+    .filter((m) => m.date > lastDay)
+    .map((m) => ({ key: m.id, title: m.title, date: m.date, startMinute: m.startMinute, poster: m.poster, manualId: m.id }));
+  return [...fromSchedule, ...fromManual]
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.startMinute ?? 0) - (b.startMinute ?? 0))
+    .slice(0, limit);
+}
+
+export function formatEventDate(e: Pick<UpcomingEvent, 'date' | 'startMinute'>): string {
+  const day = format(parseISO(e.date), 'EEE d MMM');
+  return e.startMinute !== undefined ? `${day} · ${minutesToTimeString(e.startMinute)}` : day;
+}
+
 // ── main export ──────────────────────────────────────────────────────────────
 
 export async function generateShowtimesPoster(
@@ -198,8 +237,10 @@ export async function generateShowtimesPoster(
     cinemaWebsite?: string;
     sectionPrices?: Partial<Record<ScreeningType, string>>;
     promoImages?: PosterPromoImage[];
+    upcoming?: UpcomingEvent[];
   }
-): Promise<{ skippedPromos: string[] }> {
+): Promise<{ skipped: string[] }> {
+  const upcoming = options.upcoming ?? [];
   const { weekDate, dayDates } = weekDays(weekStart);
   const weekShows = shows.filter((s) => dayDates.includes(s.date));
   const regularShows = weekShows.filter((s) => !s.screeningType);
@@ -231,7 +272,8 @@ export async function generateShowtimesPoster(
 
   // Fetch fonts and poster images in parallel
   const imageFilms = [...new Map(
-    [...mainFilms, ...sections.flatMap((s) => s.films)].map((f) => [f.id, f])
+    [...mainFilms, ...sections.flatMap((s) => s.films), ...upcoming.flatMap((e) => (e.film ? [e.film] : []))]
+      .map((f) => [f.id, f])
   ).values()];
   const imgCache = new Map<string, string | null>();
   await Promise.all([
@@ -308,8 +350,9 @@ export async function generateShowtimesPoster(
   drawColumnHeaders(COLS_Y);
 
   // ── Row heights: stretch rows to fill the page above the special sections ─
-  const sectionHeight = (n: number) => BANNER_H + Math.ceil(n / Math.min(3, n)) * ITEM_ROW_H;
-  const footerH = sections.reduce((h, s) => h + SECTION_GAP + sectionHeight(s.films.length), 0);
+  const defaultCols = (n: number) => (n === 4 ? 2 : Math.min(3, n));
+  const boxHeight = (n: number, cols = defaultCols(n)) => BANNER_H + Math.ceil(n / cols) * ITEM_ROW_H;
+  const footerH = sections.reduce((h, s) => h + SECTION_GAP + boxHeight(s.films.length), 0);
 
   const showsFor = (filmId: string, date: string) =>
     regularShows
@@ -394,67 +437,56 @@ export async function generateShowtimesPoster(
     y += rowH;
   });
 
-  // ── Special sections ──────────────────────────────────────────────────────
-  for (const section of sections) {
-    const n = section.films.length;
-    const cols = Math.min(3, n);
-    const h = sectionHeight(n);
-    y += SECTION_GAP;
-    if (y + h > BOTTOM) {
-      doc.addPage();
-      y = M;
-    }
+  // ── Boxed sections (special screenings, upcoming events) ──────────────────
+  interface BoxItem {
+    image: string | null | undefined;
+    title: string;
+    cert?: string;
+    detail: string;
+  }
 
+  const drawItemBox = (top: number, label: string, items: BoxItem[], cols: number) => {
+    const h = boxHeight(items.length, cols);
     doc.setFillColor(...ROSE_TINT);
-    doc.roundedRect(M, y, AW, h, 2, 2, 'F');
+    doc.roundedRect(M, top, AW, h, 2, 2, 'F');
     doc.setFillColor(...ROSE);
-    doc.roundedRect(M, y, AW, BANNER_H, 2, 2, 'F');
-    doc.rect(M, y + BANNER_H - 2, AW, 2, 'F');
+    doc.roundedRect(M, top, AW, BANNER_H, 2, 2, 'F');
+    doc.rect(M, top + BANNER_H - 2, AW, 2, 'F');
     doc.setDrawColor(...ROSE);
     doc.setLineWidth(0.3);
-    doc.roundedRect(M, y, AW, h, 2, 2, 'S');
+    doc.roundedRect(M, top, AW, h, 2, 2, 'S');
 
-    const price = options.sectionPrices?.[section.type]?.trim();
     setFont('cond', 11, WHITE);
-    doc.text(
-      POSTER_SECTION_LABELS[section.type] + (price ? ` · ${price}` : ''),
-      PW / 2,
-      y + BANNER_H / 2 + capH(11) / 2,
-      { align: 'center' }
-    );
+    doc.text(label, PW / 2, top + BANNER_H / 2 + capH(11) / 2, { align: 'center' });
 
     const itemW = AW / cols;
     const IMG_W = 14;
     const IMG_H = 20;
     const LINE_H = 4.2;
 
-    section.films.forEach((film, idx) => {
+    items.forEach((item, idx) => {
       const ix = M + (idx % cols) * itemW;
-      const iy = y + BANNER_H + Math.floor(idx / cols) * ITEM_ROW_H;
+      const iy = top + BANNER_H + Math.floor(idx / cols) * ITEM_ROW_H;
 
-      drawImage(doc, imgCache.get(film.id), ix + 2.5, iy + (ITEM_ROW_H - IMG_H) / 2, IMG_W, IMG_H);
+      drawImage(doc, item.image, ix + 2.5, iy + (ITEM_ROW_H - IMG_H) / 2, IMG_W, IMG_H);
 
       const tx = ix + 2.5 + IMG_W + 3;
       const tw = itemW - (2.5 + IMG_W + 3) - 2.5;
 
       setFont('semi', 9.5, INDIGO);
-      const titleLines: string[] = doc.splitTextToSize(film.title, tw).slice(0, 3);
+      const titleLines: string[] = doc.splitTextToSize(item.title, tw).slice(0, 3);
       const lastTitleW = doc.getTextWidth(titleLines[titleLines.length - 1]);
 
-      const cert = film.certificate?.trim();
+      const cert = item.cert?.trim();
       const certText = cert ? `(${cert.toUpperCase()})` : '';
       setFont('reg', 9.5, INDIGO);
       const certW = certText ? doc.getTextWidth(certText) : 0;
       const certInline = !!certText && lastTitleW + 1.2 + certW <= tw;
 
       setFont('semi', 9.5, INDIGO);
-      const timesText = section.shows
-        .filter((s) => s.filmId === film.id)
-        .map((s) => `${DAY_TITLE[dayDates.indexOf(s.date)]} ${minutesToTimeString(s.startMinute)}`)
-        .join(', ');
-      const timeLines: string[] = doc.splitTextToSize(timesText, tw).slice(0, 2);
+      const detailLines: string[] = item.detail ? doc.splitTextToSize(item.detail, tw).slice(0, 2) : [];
 
-      const totalLines = titleLines.length + (certText && !certInline ? 1 : 0) + timeLines.length;
+      const totalLines = titleLines.length + (certText && !certInline ? 1 : 0) + detailLines.length;
       const blockH = (totalLines - 1) * LINE_H + capH(9.5);
       let baseline = iy + (ITEM_ROW_H - blockH) / 2 + capH(9.5);
 
@@ -473,13 +505,62 @@ export async function generateShowtimesPoster(
         }
       }
       setFont('semi', 9.5, INDIGO);
-      timeLines.forEach((line) => {
+      detailLines.forEach((line) => {
         baseline += LINE_H;
         doc.text(line, tx, baseline);
       });
     });
 
-    y += h;
+    return h;
+  };
+
+  for (const section of sections) {
+    const cols = defaultCols(section.films.length);
+    const h = boxHeight(section.films.length, cols);
+    y += SECTION_GAP;
+    if (y + h > BOTTOM) {
+      doc.addPage();
+      y = M;
+    }
+    const price = options.sectionPrices?.[section.type]?.trim();
+    y += drawItemBox(
+      y,
+      POSTER_SECTION_LABELS[section.type] + (price ? ` · ${price}` : ''),
+      section.films.map((film) => ({
+        image: imgCache.get(film.id),
+        title: film.title,
+        cert: film.certificate,
+        detail: section.shows
+          .filter((s) => s.filmId === film.id)
+          .map((s) => `${DAY_TITLE[dayDates.indexOf(s.date)]} ${minutesToTimeString(s.startMinute)}`)
+          .join(', '),
+      })),
+      cols
+    );
+  }
+
+  // ── Upcoming Event Cinema, only if it fits in the space left ──────────────
+  const skipped: string[] = [];
+  if (upcoming.length > 0) {
+    const n = upcoming.length;
+    const colOptions = n === 4 ? [2, 4] : [defaultCols(n)];
+    const cols = colOptions.find((c) => y + SECTION_GAP + boxHeight(n, c) <= BOTTOM);
+    if (cols === undefined) {
+      skipped.push('Upcoming Event Cinema');
+    } else {
+      y += SECTION_GAP;
+      y += drawItemBox(
+        y,
+        'UPCOMING EVENT CINEMA',
+        upcoming.map((e) => ({
+          image: e.poster ?? (e.film ? imgCache.get(e.film.id) : null),
+          title: e.title,
+          cert: e.film?.certificate,
+          detail: formatEventDate(e),
+        })),
+        cols
+      );
+    }
   }
 
   // ── Promo images in whatever space is left on the last page ──────────────
@@ -509,5 +590,5 @@ export async function generateShowtimesPoster(
   const name = `showtimes-${weekStart}.pdf`;
   const title = `Showtimes ${format(weekDate, 'd MMM')}–${format(endDate, 'd MMM yyyy')}`;
   triggerDownloadOrShare(doc.output('blob'), name, title);
-  return { skippedPromos: promos.filter((p) => !placed.has(p.id)).map((p) => p.name) };
+  return { skipped: [...skipped, ...promos.filter((p) => !placed.has(p.id)).map((p) => p.name)] };
 }

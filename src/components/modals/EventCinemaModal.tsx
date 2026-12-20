@@ -24,6 +24,7 @@ export function EventCinemaModal({ onClose }: Props) {
   const [runtime, setRuntime] = useState(180);
   const [selectedFilmId, setSelectedFilmId] = useState('');
   const [customPoster, setCustomPoster] = useState<string | undefined>();
+  const [tagEventCinema, setTagEventCinema] = useState(true);
 
   const handleSubmit = () => {
     const date = format(addDays(new Date(weekStart), dayIdx), 'yyyy-MM-dd');
@@ -36,6 +37,7 @@ export function EventCinemaModal({ onClose }: Props) {
       startMinute: timeStringToMinutes(startTime),
       isFixed: true,
       isSenior: false,
+      ...(tagEventCinema ? { screeningType: 'event-cinema' as const } : {}),
     });
 
     // If it's a new event (not an existing film), store metadata as a pseudo-film
@@ -154,6 +156,19 @@ export function EventCinemaModal({ onClose }: Props) {
               </div>
             )}
           </div>
+
+          <label className="flex items-start gap-2 text-xs text-gray-300 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={tagEventCinema}
+              onChange={(e) => setTagEventCinema(e.target.checked)}
+              className="accent-purple-600 mt-0.5"
+            />
+            <span>
+              Tag as Event Cinema
+              <span className="block text-gray-500">Shows under Event Cinema on the poster, and in Upcoming Event Cinema on earlier weeks' posters</span>
+            </span>
+          </label>
 
           {!selectedFilmId && (
             <div>

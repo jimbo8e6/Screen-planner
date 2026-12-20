@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { nanoid } from 'nanoid';
 import { format, startOfWeek, addWeeks, subWeeks } from 'date-fns';
-import type { PosterPromoImage, Film, Show, ScreenNumber, FilmTerms, SpecialScreening, ScreeningType, TicketType, PriceCard, SeatPlan } from '../types';
+import type { ManualEvent, PosterPromoImage, Film, Show, ScreenNumber, FilmTerms, SpecialScreening, ScreeningType, TicketType, PriceCard, SeatPlan } from '../types';
 import { nextColor } from '../utils/colors';
 import { buildSchedule, fillAdditionalScreens } from '../utils/scheduler';
 
@@ -55,6 +55,8 @@ interface State {
   cinemaWebsite: string;
   posterSectionPrices: Partial<Record<ScreeningType, string>>;
   posterPromoImages: PosterPromoImage[];
+  manualEvents: ManualEvent[];
+  showUpcomingEvents: boolean;
   setCinemaName: (name: string) => void;
   setCinemaAddress: (addr: string) => void;
   setCinemaPhone: (phone: string) => void;
@@ -62,6 +64,9 @@ interface State {
   setPosterSectionPrice: (type: ScreeningType, price: string) => void;
   addPosterPromoImage: (name: string, dataUrl: string) => void;
   removePosterPromoImage: (id: string) => void;
+  addManualEvent: (event: Omit<ManualEvent, 'id'>) => void;
+  removeManualEvent: (id: string) => void;
+  setShowUpcomingEvents: (show: boolean) => void;
 
   addFixedShow: (show: Omit<Show, 'id'>) => void;
   removeShow: (id: string) => void;
@@ -120,6 +125,8 @@ export const useStore = create<State>()(
       cinemaWebsite: '',
       posterSectionPrices: {},
       posterPromoImages: [],
+      manualEvents: [],
+      showUpcomingEvents: true,
 
       setTmdbApiKey: (key) => {
         // Persist API key under a stable key so it survives store version resets
@@ -239,6 +246,11 @@ export const useStore = create<State>()(
         set((s) => ({ posterPromoImages: [...s.posterPromoImages, { id: nanoid(), name, dataUrl }] })),
       removePosterPromoImage: (id) =>
         set((s) => ({ posterPromoImages: s.posterPromoImages.filter((p) => p.id !== id) })),
+      addManualEvent: (event) =>
+        set((s) => ({ manualEvents: [...s.manualEvents, { ...event, id: nanoid() }] })),
+      removeManualEvent: (id) =>
+        set((s) => ({ manualEvents: s.manualEvents.filter((e) => e.id !== id) })),
+      setShowUpcomingEvents: (show) => set({ showUpcomingEvents: show }),
 
       addFixedShow: (showData) => {
         const show: Show = { ...showData, id: nanoid() };
@@ -377,6 +389,8 @@ export const useStore = create<State>()(
         cinemaWebsite: s.cinemaWebsite,
         posterSectionPrices: s.posterSectionPrices,
         posterPromoImages: s.posterPromoImages,
+        manualEvents: s.manualEvents,
+        showUpcomingEvents: s.showUpcomingEvents,
       }),
     }
   )

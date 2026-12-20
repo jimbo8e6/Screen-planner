@@ -42,6 +42,14 @@ export interface Film {
   attributes?: ScreeningType[];
 }
 
+export interface ManualEvent {
+  id: string;
+  title: string;
+  date: string; // 'YYYY-MM-DD'
+  startMinute?: number;
+  poster?: string; // uploaded image (data URL)
+}
+
 export interface PosterPromoImage {
   id: string;
   name: string;
