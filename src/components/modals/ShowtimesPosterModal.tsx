@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { X, Image } from 'lucide-react';
 import { useStore } from '../../store';
-import { generateShowtimesPoster, posterSectionsForWeek, upcomingEvents, POSTER_SECTION_LABELS } from '../../utils/exportPoster';
+import { generateShowtimesPoster, posterSectionsForWeek, upcomingEvents, POSTER_SECTION_LABELS, POSTER_SECTION_ORDER, sectionDescription } from '../../utils/exportPoster';
 import { fileToPromoDataUrl } from '../../utils/posterImage';
 import { PosterUpload } from '../films/PosterUpload';
 import { UpcomingEventsEditor } from './UpcomingEventsEditor';
@@ -28,6 +28,8 @@ export function ShowtimesPosterModal({ onClose, leaflet = false }: Props) {
   const setCinemaWebsite = useStore(s => s.setCinemaWebsite);
   const storedPrices = useStore(s => s.posterSectionPrices);
   const setPosterSectionPrice = useStore(s => s.setPosterSectionPrice);
+  const storedDescs = useStore(s => s.posterSectionDescriptions);
+  const setPosterSectionDescription = useStore(s => s.setPosterSectionDescription);
   const promoImages = useStore(s => s.posterPromoImages);
   const addPosterPromoImage = useStore(s => s.addPosterPromoImage);
   const removePosterPromoImage = useStore(s => s.removePosterPromoImage);
@@ -39,6 +41,11 @@ export function ShowtimesPosterModal({ onClose, leaflet = false }: Props) {
   const [phone,   setPhone]   = useState(storedPhone || '(01507) 603333');
   const [website, setWebsite] = useState(storedWeb   || 'parkwaycinemas.co.uk');
   const [prices,  setPrices]  = useState<Partial<Record<ScreeningType, string>>>(storedPrices ?? {});
+  const [descs,   setDescs]   = useState<Partial<Record<ScreeningType, string>>>(() => {
+    const d: Partial<Record<ScreeningType, string>> = {};
+    for (const type of POSTER_SECTION_ORDER) d[type] = sectionDescription(type, storedDescs ?? {});
+    return d;
+  });
   const [loading, setLoading] = useState(false);
   const [twoUp,   setTwoUp]   = useState(true);
   const [notice,  setNotice]  = useState<string | null>(null);
@@ -50,7 +57,10 @@ export function ShowtimesPosterModal({ onClose, leaflet = false }: Props) {
     setCinemaAddress(address);
     setCinemaPhone(phone);
     setCinemaWebsite(website);
-    for (const type of sections) setPosterSectionPrice(type, prices[type] ?? '');
+    for (const type of sections) {
+      setPosterSectionPrice(type, prices[type] ?? '');
+      setPosterSectionDescription(type, descs[type] ?? '');
+    }
     setLoading(true);
     setNotice(null);
     try {
@@ -60,6 +70,7 @@ export function ShowtimesPosterModal({ onClose, leaflet = false }: Props) {
         cinemaPhone: phone,
         cinemaWebsite: website,
         sectionPrices: prices,
+        sectionDescriptions: descs,
         promoImages,
         upcoming: showUpcoming ? upcomingEvents(weekStart, films, shows, manualEvents) : [],
         leaflet,
@@ -170,19 +181,30 @@ export function ShowtimesPosterModal({ onClose, leaflet = false }: Props) {
 
           {sections.length > 0 && (
             <div>
-              <label className="text-gray-400 text-xs font-medium block mb-1">
-                Section prices <span className="text-gray-600 font-normal">(optional, shown in the banner)</span>
-              </label>
-              <div className="space-y-1.5">
+              <label className="text-gray-400 text-xs font-medium block mb-1">Special screenings this week</label>
+              <p className="text-gray-500 text-[11px] mb-2 leading-snug">
+                The description fills the space beside a section's films when it has one or two.
+                The price shows in the banner only when there's no room for the description.
+              </p>
+              <div className="space-y-3">
                 {sections.map((type) => (
-                  <div key={type} className="flex items-center gap-2">
-                    <span className="flex-1 text-gray-300 text-xs">{POSTER_SECTION_LABELS[type]}</span>
-                    <input
-                      type="text"
-                      placeholder="£3.00"
-                      value={prices[type] ?? ''}
-                      onChange={e => setPrices(p => ({ ...p, [type]: e.target.value }))}
-                      className="w-24 bg-gray-700 text-white text-sm rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-blue-500 placeholder-gray-600"
+                  <div key={type} className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="flex-1 text-gray-300 text-xs">{POSTER_SECTION_LABELS[type]}</span>
+                      <input
+                        type="text"
+                        placeholder="Price"
+                        value={prices[type] ?? ''}
+                        onChange={e => setPrices(p => ({ ...p, [type]: e.target.value }))}
+                        className="w-24 bg-gray-700 text-white text-sm rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-blue-500 placeholder-gray-600"
+                      />
+                    </div>
+                    <textarea
+                      rows={2}
+                      placeholder="Description (leave blank for none)"
+                      value={descs[type] ?? ''}
+                      onChange={e => setDescs(d => ({ ...d, [type]: e.target.value }))}
+                      className="w-full bg-gray-700 text-white text-xs rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-500 placeholder-gray-600 resize-y"
                     />
                   </div>
                 ))}

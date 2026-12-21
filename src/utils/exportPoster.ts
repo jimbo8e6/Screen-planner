@@ -32,6 +32,23 @@ export const POSTER_SECTION_LABELS: Record<ScreeningType, string> = {
   'event-cinema':  'EVENT CINEMA',
 };
 
+// Shown beside a section's films when it has only one or two, filling the
+// space to the right. Editable per section in the poster dialog.
+export const DEFAULT_SECTION_DESCRIPTIONS: Partial<Record<ScreeningType, string>> = {
+  'senior':        '£6 a ticket. Includes a free hot drink and biscuits.',
+  'penguins':      '£4 a ticket. Feature length films for children.',
+  'toddlervision': '£3 a ticket. Short films for smaller children.',
+  'film-club':     'Member price £5 a ticket. Non-members welcome at usual ticket prices.',
+  'cine-circle':   'Member price £6 a ticket. Non-members welcome.',
+};
+
+export function sectionDescription(
+  type: ScreeningType,
+  custom?: Partial<Record<ScreeningType, string>>
+): string {
+  return (custom?.[type] ?? DEFAULT_SECTION_DESCRIPTIONS[type] ?? '').trim();
+}
+
 const CERT_STYLE: Record<string, { bg: RGB; fg: RGB }> = {
   'U':   { bg: [0, 150, 70],   fg: WHITE },
   'PG':  { bg: [244, 188, 0],  fg: [40, 40, 40] },
@@ -247,6 +264,7 @@ export async function generateShowtimesPoster(
     cinemaPhone?: string;
     cinemaWebsite?: string;
     sectionPrices?: Partial<Record<ScreeningType, string>>;
+    sectionDescriptions?: Partial<Record<ScreeningType, string>>;
     promoImages?: PosterPromoImage[];
     upcoming?: UpcomingEvent[];
     leaflet?: boolean; // adds a reverse page with blurbs in place of showtimes
@@ -383,8 +401,18 @@ export async function generateShowtimesPoster(
       const maxTimes = Math.max(0, ...dayDates.map((d) => showsFor(f.id, d).length));
       return Math.max(MIN_ROW_H, maxTimes * TIME_LINE_H + 5);
     });
+    // Rows that need more height for their times keep it; the rest share
+    // what's left so the table and sections still fit on one page.
     const avail = BOTTOM - TABLE_TOP - footerH;
-    const baseRowH = mainFilms.length ? Math.min(MAX_ROW_H, avail / mainFilms.length) : 0;
+    let baseRowH = mainFilms.length ? Math.min(MAX_ROW_H, avail / mainFilms.length) : 0;
+    for (let i = 0; i < mainFilms.length; i++) {
+      const tall = minHeights.filter((h) => h > baseRowH);
+      const rest = mainFilms.length - tall.length;
+      if (rest === 0) break;
+      const next = Math.min(MAX_ROW_H, (avail - tall.reduce((a, b) => a + b, 0)) / rest);
+      if (next >= baseRowH - 0.01) break;
+      baseRowH = next;
+    }
 
     // ── Blurb text helpers ────────────────────────────────────────────────────
     // Cuts to maxLines, ending the last line with an ellipsis (uses the current font)
@@ -504,7 +532,12 @@ export async function generateShowtimesPoster(
       small?: boolean; // detail is a blurb: smaller text, as many lines as fit
     }
 
-    const drawItemBox = (top: number, label: string, items: BoxItem[], cols: number) => {
+    // `aside` is text drawn in the space to the right of the items, which then
+    // take `itemW` each instead of sharing the full width.
+    const drawItemBox = (
+      top: number, label: string, items: BoxItem[], cols: number,
+      itemW = AW / cols, aside?: string
+    ) => {
       const h = boxHeight(items.length, cols);
       doc.setFillColor(...ROSE_TINT);
       doc.roundedRect(M, top, AW, h, 2, 2, 'F');
@@ -518,7 +551,6 @@ export async function generateShowtimesPoster(
       setFont('cond', 11, WHITE);
       doc.text(label, PW / 2, top + BANNER_H / 2 + capH(11) / 2, { align: 'center' });
 
-      const itemW = AW / cols;
       const IMG_W = 14;
       const IMG_H = 20;
       const LINE_H = 4.2;
@@ -576,6 +608,33 @@ export async function generateShowtimesPoster(
         });
       });
 
+      if (aside) {
+        const ax = M + cols * itemW;
+        const aw = AW - cols * itemW;
+        const bodyTop = top + BANNER_H;
+        const bodyH = h - BANNER_H;
+        doc.setDrawColor(...ROSE);
+        doc.setLineWidth(0.3);
+        doc.line(ax, bodyTop + 3, ax, top + h - 3);
+        const pad = 5;
+        let size = 12;
+        let lines: string[] = [];
+        let lineH = 0;
+        for (; size >= 8; size -= 0.5) {
+          setFont('semi', size, INK);
+          lineH = size * 0.3528 * 1.3;
+          lines = doc.splitTextToSize(aside, aw - 2 * pad);
+          if (lines.length * lineH <= bodyH - 4) break;
+        }
+        lines = clampLines(lines, Math.max(1, Math.floor((bodyH - 4) / lineH)), aw - 2 * pad);
+        const blockH = (lines.length - 1) * lineH + capH(size);
+        let base = bodyTop + (bodyH - blockH) / 2 + capH(size);
+        lines.forEach((line) => {
+          doc.text(line, ax + aw / 2, base, { align: 'center' });
+          base += lineH;
+        });
+      }
+
       return h;
     };
 
@@ -587,7 +646,10 @@ export async function generateShowtimesPoster(
         doc.addPage();
         y = M;
       }
-      const price = options.sectionPrices?.[section.type]?.trim();
+      // With one or two films there's room beside them for the description.
+      const n = section.films.length;
+      const desc = n <= 2 ? sectionDescription(section.type, options.sectionDescriptions) : '';
+      const price = desc ? '' : options.sectionPrices?.[section.type]?.trim();
       y += drawItemBox(
         y,
         POSTER_SECTION_LABELS[section.type] + (price ? ` · ${price}` : ''),
@@ -603,7 +665,9 @@ export async function generateShowtimesPoster(
               .map((s) => `${DAY_TITLE[dayDates.indexOf(s.date)]} ${minutesToTimeString(s.startMinute)}`)
               .join(', '),
         })),
-        cols
+        cols,
+        desc ? AW / (n === 1 ? 2 : 3) : AW / cols,
+        desc || undefined
       );
     }
 

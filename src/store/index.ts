@@ -55,6 +55,7 @@ interface State {
   cinemaPhone: string;
   cinemaWebsite: string;
   posterSectionPrices: Partial<Record<ScreeningType, string>>;
+  posterSectionDescriptions: Partial<Record<ScreeningType, string>>;
   posterPromoImages: PosterPromoImage[];
   manualEvents: ManualEvent[];
   showUpcomingEvents: boolean;
@@ -63,6 +64,7 @@ interface State {
   setCinemaPhone: (phone: string) => void;
   setCinemaWebsite: (url: string) => void;
   setPosterSectionPrice: (type: ScreeningType, price: string) => void;
+  setPosterSectionDescription: (type: ScreeningType, text: string) => void;
   addPosterPromoImage: (name: string, dataUrl: string) => void;
   removePosterPromoImage: (id: string) => void;
   addManualEvent: (event: Omit<ManualEvent, 'id'>) => void;
@@ -125,6 +127,7 @@ export const useStore = create<State>()(
       cinemaPhone: '',
       cinemaWebsite: '',
       posterSectionPrices: {},
+      posterSectionDescriptions: {},
       posterPromoImages: [],
       manualEvents: [],
       showUpcomingEvents: true,
@@ -248,6 +251,8 @@ export const useStore = create<State>()(
       setCinemaWebsite: (url) => set({ cinemaWebsite: url }),
       setPosterSectionPrice: (type, price) =>
         set((s) => ({ posterSectionPrices: { ...s.posterSectionPrices, [type]: price } })),
+      setPosterSectionDescription: (type, text) =>
+        set((s) => ({ posterSectionDescriptions: { ...s.posterSectionDescriptions, [type]: text } })),
       addPosterPromoImage: (name, dataUrl) =>
         set((s) => ({ posterPromoImages: [...s.posterPromoImages, { id: nanoid(), name, dataUrl }] })),
       removePosterPromoImage: (id) =>
@@ -394,6 +399,7 @@ export const useStore = create<State>()(
         cinemaPhone: s.cinemaPhone,
         cinemaWebsite: s.cinemaWebsite,
         posterSectionPrices: s.posterSectionPrices,
+        posterSectionDescriptions: s.posterSectionDescriptions,
         posterPromoImages: s.posterPromoImages,
         manualEvents: s.manualEvents,
         showUpcomingEvents: s.showUpcomingEvents,
